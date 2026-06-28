@@ -1,7 +1,10 @@
-import '../../core/config/panel_url.dart';
-import '../../core/storage/secure_json_store.dart';
-import '../../pterodactyl/models/client_models.dart';
-import 'models/credential_models.dart';
+import 'package:pterodactyl_mobile/src/core/config/panel_url.dart';
+import 'package:pterodactyl_mobile/src/core/storage/secure_json_store.dart';
+import 'package:pterodactyl_mobile/src/features/credentials/models/account_profile.dart';
+import 'package:pterodactyl_mobile/src/features/credentials/models/active_account.dart';
+import 'package:pterodactyl_mobile/src/features/credentials/models/credential_vault.dart';
+import 'package:pterodactyl_mobile/src/features/credentials/models/panel_profile.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/models/client_account.dart';
 
 class CredentialManager {
   const CredentialManager(this._store);
@@ -29,7 +32,10 @@ class CredentialManager {
 
     final panelId = panelIdForBaseUrl(normalized.toString());
     final panel = _upsertPanel(current.panels, panelId, normalized);
-    final existing = _findAccount(current.accounts, accountIdFor(panel.id, account.id));
+    final existing = _findAccount(
+      current.accounts,
+      accountIdFor(panel.id, account.id),
+    );
     final accountProfile = AccountProfile.fromAccount(
       panel: panel,
       account: account,
@@ -81,7 +87,9 @@ class CredentialManager {
         ? (accounts.isEmpty ? null : accounts.first.id)
         : current.activeAccountId;
 
-    final panelIdsWithAccounts = accounts.map((account) => account.panelId).toSet();
+    final panelIdsWithAccounts = accounts
+        .map((account) => account.panelId)
+        .toSet();
     final panels = current.panels
         .where((panel) => panelIdsWithAccounts.contains(panel.id))
         .toList(growable: false);
@@ -109,7 +117,10 @@ class CredentialManager {
     return PanelProfile.create(baseUri);
   }
 
-  AccountProfile? _findAccount(List<AccountProfile> accounts, String accountId) {
+  AccountProfile? _findAccount(
+    List<AccountProfile> accounts,
+    String accountId,
+  ) {
     for (final account in accounts) {
       if (account.id == accountId) return account;
     }
