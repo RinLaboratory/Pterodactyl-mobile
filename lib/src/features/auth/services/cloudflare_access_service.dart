@@ -15,7 +15,9 @@ class CloudflareAccessService {
   final SecureCookieStore _cookieStore;
   final CloudflareDetector _detector;
 
-  Future<CloudflareAccessState> ensureAccessSession(PanelHttpClient client) async {
+  Future<CloudflareAccessState> ensureAccessSession(
+    PanelHttpClient client,
+  ) async {
     final response = await client.rawRequest(
       method: 'GET',
       path: '/api/client/account',

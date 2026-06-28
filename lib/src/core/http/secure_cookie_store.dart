@@ -68,14 +68,14 @@ class StoredCookie {
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'name': name,
-        'value': value,
-        'domain': domain,
-        'path': path,
-        'secure': secure,
-        'httpOnly': httpOnly,
-        'expiresAt': expiresAt?.toIso8601String(),
-      };
+    'name': name,
+    'value': value,
+    'domain': domain,
+    'path': path,
+    'secure': secure,
+    'httpOnly': httpOnly,
+    'expiresAt': expiresAt?.toIso8601String(),
+  };
 
   bool get isExpired {
     final expires = expiresAt;
@@ -140,9 +140,7 @@ class SecureCookieStore {
     final cookies = await loadForRequest(profileId: profileId, uri: uri);
     if (cookies.isEmpty) return null;
 
-    return cookies
-        .map((cookie) => '${cookie.name}=${cookie.value}')
-        .join('; ');
+    return cookies.map((cookie) => '${cookie.name}=${cookie.value}').join('; ');
   }
 
   Future<List<StoredCookie>> loadForRequest({
@@ -180,7 +178,9 @@ class SecureCookieStore {
   }) {
     return upsert(
       profileId: profileId,
-      cookies: cookies.map((cookie) => StoredCookie.fromWebViewCookie(uri, cookie)),
+      cookies: cookies.map(
+        (cookie) => StoredCookie.fromWebViewCookie(uri, cookie),
+      ),
     );
   }
 

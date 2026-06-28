@@ -21,10 +21,9 @@ JsonMap fractalAttributes(Object? value) {
 
 List<T> fractalList<T>(Object? value, T Function(JsonMap attributes) parse) {
   final map = asJsonMap(value);
-  return asJsonList(map['data'])
-      .map(asJsonMap)
-      .map((item) => parse(asJsonMap(item['attributes'])))
-      .toList();
+  return asJsonList(
+    map['data'],
+  ).map(asJsonMap).map((item) => parse(asJsonMap(item['attributes']))).toList();
 }
 
 DateTime? parseDate(Object? value) {

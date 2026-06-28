@@ -3,10 +3,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 class CloudflareAccessScreen extends StatefulWidget {
-  const CloudflareAccessScreen({
-    required this.baseUri,
-    super.key,
-  });
+  const CloudflareAccessScreen({required this.baseUri, super.key});
 
   final Uri baseUri;
 

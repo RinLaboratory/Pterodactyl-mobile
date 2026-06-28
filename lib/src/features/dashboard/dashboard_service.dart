@@ -17,10 +17,7 @@ class DashboardServer {
 }
 
 class DashboardSnapshot {
-  const DashboardSnapshot({
-    required this.activeAccount,
-    required this.servers,
-  });
+  const DashboardSnapshot({required this.activeAccount, required this.servers});
 
   final ActiveAccount activeAccount;
   final List<DashboardServer> servers;

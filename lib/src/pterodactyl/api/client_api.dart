@@ -1,6 +1,9 @@
 import '../../core/http/panel_http_client.dart';
-import '../models/client_models.dart';
+import '../models/client_server.dart';
+import '../models/client_account.dart';
 import '../models/json_types.dart';
+import '../models/websocket_credentials.dart';
+import '../models/server_stats.dart';
 
 class ClientApi {
   const ClientApi(this._client);
@@ -16,8 +19,8 @@ class ClientApi {
       method: 'GET',
       path: '/api/client',
       query: <String, Object?>{
-        if (include != null) 'include': include,
-        if (perPage != null) 'per_page': perPage,
+        'include': ?include,
+        'per_page': ?perPage,
         ...?filters?.map((key, value) => MapEntry('filter[$key]', value)),
       },
       parse: (data, _) => fractalList(data, ClientServer.fromJson),
@@ -59,10 +62,7 @@ class ClientApi {
     );
   }
 
-  Future<void> updateEmail({
-    required String email,
-    required String password,
-  }) {
+  Future<void> updateEmail({required String email, required String password}) {
     return _empty(
       method: 'PUT',
       path: '/api/client/account/email',
@@ -90,10 +90,7 @@ class ClientApi {
     return _json(
       method: 'GET',
       path: '/api/client/account/activity',
-      query: <String, Object?>{
-        if (event != null) 'filter[event]': event,
-        if (perPage != null) 'per_page': perPage,
-      },
+      query: <String, Object?>{'filter[event]': ?event, 'per_page': ?perPage},
     );
   }
 
@@ -126,10 +123,7 @@ class ClientApi {
     return _json(method: 'GET', path: '/api/client/account/ssh-keys');
   }
 
-  Future<JsonMap> addSshKey({
-    required String name,
-    required String publicKey,
-  }) {
+  Future<JsonMap> addSshKey({required String name, required String publicKey}) {
     return _json(
       method: 'POST',
       path: '/api/client/account/ssh-keys',
@@ -149,7 +143,7 @@ class ClientApi {
     return _client.request<ClientServer>(
       method: 'GET',
       path: '/api/client/servers/$server',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
       parse: (data, _) => ClientServer.fromJson(fractalAttributes(data)),
     );
   }
@@ -170,14 +164,15 @@ class ClientApi {
     );
   }
 
-  Future<JsonMap> getServerActivity(String server, {String? event, int? perPage}) {
+  Future<JsonMap> getServerActivity(
+    String server, {
+    String? event,
+    int? perPage,
+  }) {
     return _json(
       method: 'GET',
       path: '/api/client/servers/$server/activity',
-      query: <String, Object?>{
-        if (event != null) 'filter[event]': event,
-        if (perPage != null) 'per_page': perPage,
-      },
+      query: <String, Object?>{'filter[event]': ?event, 'per_page': ?perPage},
     );
   }
 
@@ -354,7 +349,7 @@ class ClientApi {
       body: <String, Object?>{
         'url': url,
         'directory': directory,
-        if (filename != null) 'filename': filename,
+        'filename': ?filename,
         'use_header': useHeader,
         'foreground': foreground,
       },
@@ -421,7 +416,11 @@ class ClientApi {
     );
   }
 
-  Future<void> restoreBackup(String server, String backup, {bool truncate = false}) {
+  Future<void> restoreBackup(
+    String server,
+    String backup, {
+    bool truncate = false,
+  }) {
     return _empty(
       method: 'POST',
       path: '/api/client/servers/$server/backups/$backup/restore',
@@ -437,11 +436,17 @@ class ClientApi {
   }
 
   Future<JsonMap> listNetworkAllocations(String server) {
-    return _json(method: 'GET', path: '/api/client/servers/$server/network/allocations');
+    return _json(
+      method: 'GET',
+      path: '/api/client/servers/$server/network/allocations',
+    );
   }
 
   Future<JsonMap> createNetworkAllocation(String server) {
-    return _json(method: 'POST', path: '/api/client/servers/$server/network/allocations');
+    return _json(
+      method: 'POST',
+      path: '/api/client/servers/$server/network/allocations',
+    );
   }
 
   Future<void> updateNetworkAllocation(
@@ -459,7 +464,8 @@ class ClientApi {
   Future<void> setPrimaryAllocation(String server, int allocation) {
     return _empty(
       method: 'POST',
-      path: '/api/client/servers/$server/network/allocations/$allocation/primary',
+      path:
+          '/api/client/servers/$server/network/allocations/$allocation/primary',
     );
   }
 
@@ -500,7 +506,7 @@ class ClientApi {
       body: body,
       headers: headers,
       responseKind: responseKind,
-      parse: (_, __) {},
+      parse: (_, _) {},
     );
   }
 }

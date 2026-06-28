@@ -47,10 +47,7 @@ class LoginNeedsCloudflareAccess extends LoginOutcome {
 }
 
 class RecaptchaConfig {
-  const RecaptchaConfig({
-    required this.enabled,
-    required this.siteKey,
-  });
+  const RecaptchaConfig({required this.enabled, required this.siteKey});
 
   final bool enabled;
   final String siteKey;

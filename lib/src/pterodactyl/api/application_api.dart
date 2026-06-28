@@ -10,10 +10,7 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/users',
-      query: <String, Object?>{
-        if (include != null) 'include': include,
-        if (perPage != null) 'per_page': perPage,
-      },
+      query: <String, Object?>{'include': ?include, 'per_page': ?perPage},
     );
   }
 
@@ -21,7 +18,7 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/users/$userId',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
     );
   }
 
@@ -45,7 +42,7 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/locations',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
     );
   }
 
@@ -53,12 +50,16 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/locations/$locationId',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
     );
   }
 
   Future<JsonMap> createLocation(JsonMap body) {
-    return _json(method: 'POST', path: '/api/application/locations', body: body);
+    return _json(
+      method: 'POST',
+      path: '/api/application/locations',
+      body: body,
+    );
   }
 
   Future<JsonMap> updateLocation(int locationId, JsonMap body) {
@@ -70,14 +71,17 @@ class ApplicationApi {
   }
 
   Future<void> deleteLocation(int locationId) {
-    return _empty(method: 'DELETE', path: '/api/application/locations/$locationId');
+    return _empty(
+      method: 'DELETE',
+      path: '/api/application/locations/$locationId',
+    );
   }
 
   Future<JsonMap> listNodes({String? include}) {
     return _json(
       method: 'GET',
       path: '/api/application/nodes',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
     );
   }
 
@@ -85,12 +89,15 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/nodes/$nodeId',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
     );
   }
 
   Future<JsonMap> getNodeConfiguration(int nodeId) {
-    return _json(method: 'GET', path: '/api/application/nodes/$nodeId/configuration');
+    return _json(
+      method: 'GET',
+      path: '/api/application/nodes/$nodeId/configuration',
+    );
   }
 
   Future<JsonMap> createNode(JsonMap body) {
@@ -113,7 +120,7 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/nodes/$nodeId/allocations',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
     );
   }
 
@@ -136,10 +143,7 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/servers',
-      query: <String, Object?>{
-        if (include != null) 'include': include,
-        if (perPage != null) 'per_page': perPage,
-      },
+      query: <String, Object?>{'include': ?include, 'per_page': ?perPage},
     );
   }
 
@@ -147,7 +151,7 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/servers/$serverId',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
     );
   }
 
@@ -155,7 +159,7 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/servers/external/$externalId',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
     );
   }
 
@@ -188,24 +192,39 @@ class ApplicationApi {
   }
 
   Future<void> suspendServer(int serverId) {
-    return _empty(method: 'POST', path: '/api/application/servers/$serverId/suspend');
+    return _empty(
+      method: 'POST',
+      path: '/api/application/servers/$serverId/suspend',
+    );
   }
 
   Future<void> unsuspendServer(int serverId) {
-    return _empty(method: 'POST', path: '/api/application/servers/$serverId/unsuspend');
+    return _empty(
+      method: 'POST',
+      path: '/api/application/servers/$serverId/unsuspend',
+    );
   }
 
   Future<void> reinstallServer(int serverId) {
-    return _empty(method: 'POST', path: '/api/application/servers/$serverId/reinstall');
+    return _empty(
+      method: 'POST',
+      path: '/api/application/servers/$serverId/reinstall',
+    );
   }
 
   Future<void> deleteServer(int serverId, {bool force = false}) {
     final suffix = force ? '/force' : '';
-    return _empty(method: 'DELETE', path: '/api/application/servers/$serverId$suffix');
+    return _empty(
+      method: 'DELETE',
+      path: '/api/application/servers/$serverId$suffix',
+    );
   }
 
   Future<JsonMap> listServerDatabases(int serverId) {
-    return _json(method: 'GET', path: '/api/application/servers/$serverId/databases');
+    return _json(
+      method: 'GET',
+      path: '/api/application/servers/$serverId/databases',
+    );
   }
 
   Future<JsonMap> getServerDatabase(int serverId, int databaseId) {
@@ -226,7 +245,8 @@ class ApplicationApi {
   Future<JsonMap> resetServerDatabasePassword(int serverId, int databaseId) {
     return _json(
       method: 'POST',
-      path: '/api/application/servers/$serverId/databases/$databaseId/reset-password',
+      path:
+          '/api/application/servers/$serverId/databases/$databaseId/reset-password',
     );
   }
 
@@ -241,7 +261,7 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/databases',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
     );
   }
 
@@ -249,12 +269,16 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/databases/$hostId',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
     );
   }
 
   Future<JsonMap> createDatabaseHost(JsonMap body) {
-    return _json(method: 'POST', path: '/api/application/databases', body: body);
+    return _json(
+      method: 'POST',
+      path: '/api/application/databases',
+      body: body,
+    );
   }
 
   Future<JsonMap> updateDatabaseHost(int hostId, JsonMap body) {
@@ -273,7 +297,7 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/nests',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
     );
   }
 
@@ -281,7 +305,7 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/nests/$nestId',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
     );
   }
 
@@ -289,7 +313,7 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/nests/$nestId/eggs',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
     );
   }
 
@@ -297,7 +321,7 @@ class ApplicationApi {
     return _json(
       method: 'GET',
       path: '/api/application/nests/$nestId/eggs/$eggId',
-      query: <String, Object?>{if (include != null) 'include': include},
+      query: <String, Object?>{'include': ?include},
     );
   }
 
@@ -326,7 +350,7 @@ class ApplicationApi {
       path: path,
       body: body,
       responseKind: HttpResponseKind.empty,
-      parse: (_, __) {},
+      parse: (_, _) {},
     );
   }
 }

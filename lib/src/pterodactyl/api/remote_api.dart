@@ -59,7 +59,11 @@ class RemoteApi {
   }
 
   Future<JsonMap> updateBackupStatus(String backup, JsonMap body) {
-    return _json(method: 'POST', path: '/api/remote/backups/$backup', body: body);
+    return _json(
+      method: 'POST',
+      path: '/api/remote/backups/$backup',
+      body: body,
+    );
   }
 
   Future<JsonMap> restoreBackup(String backup, JsonMap body) {

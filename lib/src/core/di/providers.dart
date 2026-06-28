@@ -25,7 +25,9 @@ final credentialManagerProvider = Provider<CredentialManager>((ref) {
   return CredentialManager(ref.watch(secureJsonStoreProvider));
 });
 
-final cloudflareAccessServiceProvider = Provider<CloudflareAccessService>((ref) {
+final cloudflareAccessServiceProvider = Provider<CloudflareAccessService>((
+  ref,
+) {
   return CloudflareAccessService(
     cookieStore: ref.watch(secureCookieStoreProvider),
   );

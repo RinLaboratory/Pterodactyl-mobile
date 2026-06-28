@@ -39,7 +39,8 @@ void main() {
         headers: <String, List<String>>{
           'content-type': <String>['text/html; charset=utf-8'],
         },
-        data: '<a href="/cdn-cgi/access/login/panel.test?kid=token">Sign in</a>',
+        data:
+            '<a href="/cdn-cgi/access/login/panel.test?kid=token">Sign in</a>',
       );
 
       expect(detector.isLoginRequired(response), isTrue);

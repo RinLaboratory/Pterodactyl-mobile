@@ -35,7 +35,10 @@ class CloudflareDetector {
   }
 
   bool _hasAccessHeader(Response<dynamic> response) {
-    return _header(response, 'www-authenticate').contains('cloudflare-access') ||
+    return _header(
+          response,
+          'www-authenticate',
+        ).contains('cloudflare-access') ||
         _header(response, 'cf-access-domain').isNotEmpty ||
         _header(response, 'cf-access-auth-domain').isNotEmpty ||
         _header(response, 'cf-access-team-name').isNotEmpty ||

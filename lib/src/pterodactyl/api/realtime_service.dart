@@ -33,7 +33,8 @@ class PterodactylRealtimeService {
   final ClientApi _clientApi;
   final SecureCookieStore _cookieStore;
   final ActiveAccount _activeAccount;
-  final StreamController<WingsEvent> _events = StreamController<WingsEvent>.broadcast();
+  final StreamController<WingsEvent> _events =
+      StreamController<WingsEvent>.broadcast();
 
   WebSocketChannel? _channel;
   String? _serverIdentifier;
@@ -44,7 +45,9 @@ class PterodactylRealtimeService {
     await disconnect();
     _serverIdentifier = serverIdentifier;
 
-    final credentials = await _clientApi.getWebsocketCredentials(serverIdentifier);
+    final credentials = await _clientApi.getWebsocketCredentials(
+      serverIdentifier,
+    );
     await _open(credentials);
   }
 
@@ -66,13 +69,12 @@ class PterodactylRealtimeService {
     final args = payload == null
         ? <Object?>[]
         : payload is List
-            ? List<Object?>.from(payload)
-            : <Object?>[payload];
+        ? List<Object?>.from(payload)
+        : <Object?>[payload];
 
-    channel.sink.add(jsonEncode(<String, Object?>{
-      'event': event,
-      'args': args,
-    }));
+    channel.sink.add(
+      jsonEncode(<String, Object?>{'event': event, 'args': args}),
+    );
   }
 
   Future<void> _open(WebsocketCredentials credentials) async {
@@ -82,9 +84,7 @@ class PterodactylRealtimeService {
       uri: socketUri,
     );
 
-    final headers = <String, dynamic>{
-      if (cookieHeader != null) 'Cookie': cookieHeader,
-    };
+    final headers = <String, dynamic>{'Cookie': ?cookieHeader};
 
     final channel = IOWebSocketChannel.connect(socketUri, headers: headers);
     _channel = channel;
