@@ -25,7 +25,12 @@ class DashboardService {
       cookieStore: _cookieStore,
     );
     final api = ClientApi(client);
-    final servers = await api.listServers(include: 'allocations');
+    final servers = await api.listServers(
+      include: 'allocations',
+      type: activeAccount.account.isAdmin
+          ? ClientServerListType.adminAll
+          : null,
+    );
     final dashboardServers = await _loadStats(api, servers);
 
     return DashboardSnapshot(

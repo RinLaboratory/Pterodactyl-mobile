@@ -5,6 +5,14 @@ import '../models/json_types.dart';
 import '../models/websocket_credentials.dart';
 import '../models/server_stats.dart';
 
+enum ClientServerListType {
+  adminAll('admin-all');
+
+  const ClientServerListType(this.queryValue);
+
+  final String queryValue;
+}
+
 class ClientApi {
   const ClientApi(this._client);
 
@@ -13,6 +21,7 @@ class ClientApi {
   Future<List<ClientServer>> listServers({
     String? include,
     int? perPage,
+    ClientServerListType? type,
     Map<String, String>? filters,
   }) {
     return _client.request<List<ClientServer>>(
@@ -21,6 +30,7 @@ class ClientApi {
       query: <String, Object?>{
         'include': ?include,
         'per_page': ?perPage,
+        'type': ?type?.queryValue,
         ...?filters?.map((key, value) => MapEntry('filter[$key]', value)),
       },
       parse: (data, _) => fractalList(data, ClientServer.fromJson),
