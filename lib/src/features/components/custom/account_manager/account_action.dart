@@ -1,0 +1,1 @@
+enum AccountAction { updateCredentials, deleteAccount }

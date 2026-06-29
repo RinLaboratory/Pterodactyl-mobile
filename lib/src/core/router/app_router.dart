@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pterodactyl_mobile/src/features/auth/presentation/login_screen.dart';
+import 'package:pterodactyl_mobile/src/features/components/custom/account_manager/screen.dart';
 import 'package:pterodactyl_mobile/src/features/dashboard/presentation/dashboard_screen.dart';
 
 import 'session_gate_screen.dart';
@@ -15,7 +16,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/login',
-        builder: (context, state) => const LoginScreen(),
+        builder: (context, state) {
+          final extra = state.extra;
+          final prefill = extra is LoginPrefill
+              ? extra
+              : LoginPrefill(
+                  baseUrl: state.uri.queryParameters['panel'],
+                  username: state.uri.queryParameters['user'],
+                );
+          return LoginScreen(prefill: prefill);
+        },
+      ),
+      GoRoute(
+        path: '/accounts',
+        builder: (context, state) => const AccountManagerScreen(),
       ),
       GoRoute(
         path: '/dashboard',
