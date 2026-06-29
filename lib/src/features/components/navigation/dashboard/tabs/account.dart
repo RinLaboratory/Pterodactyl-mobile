@@ -102,7 +102,7 @@ class AccountTab extends StatelessWidget {
             runSpacing: 10,
             children: <Widget>[
               ShadButton(
-                onPressed: () => context.go('/accounts'),
+                onPressed: () => context.push('/accounts'),
                 child: const Text('Account manager'),
               ),
               ShadButton.outline(

@@ -148,12 +148,19 @@ class AccountManagerScreenState extends ConsumerState<AccountManagerScreen> {
     return vault.accounts.any((account) => account.id == selectedId);
   }
 
-  void _goBack() {
+  Future<void> _goBack() async {
     if (context.canPop()) {
       context.pop();
       return;
     }
-    context.go('/login');
+
+    try {
+      final active = await ref.read(activeAccountProvider.future);
+      if (!mounted) return;
+      context.go(active == null ? '/login' : '/dashboard');
+    } catch (_) {
+      if (mounted) context.go('/login');
+    }
   }
 
   void _reload() {
