@@ -17,12 +17,10 @@ import 'cloudflare_access_service.dart';
 
 class AuthSessionService {
   const AuthSessionService({
-    required CredentialManager credentialManager,
-    required SecureCookieStore cookieStore,
-    required CloudflareAccessService cloudflareAccess,
-  })  : _credentialManager = credentialManager,
-        _cookieStore = cookieStore,
-        _cloudflareAccess = cloudflareAccess;
+    required this._credentialManager,
+    required this._cookieStore,
+    required this._cloudflareAccess,
+  });
 
   final CredentialManager _credentialManager;
   final SecureCookieStore _cookieStore;
@@ -33,15 +31,21 @@ class AuthSessionService {
     required String username,
     required String password,
     String? recaptcha,
+    String? profileId,
   }) async {
     final baseUri = normalizePanelUrl(baseUrl);
-    final profileId = panelIdForBaseUrl(baseUri.toString());
-    final client = _clientFor(profileId: profileId, baseUri: baseUri);
+    final effectiveProfileId = profileId?.trim().isNotEmpty == true
+        ? profileId!.trim()
+        : panelIdForBaseUrl(baseUri.toString());
+    final client = _clientFor(profileId: effectiveProfileId, baseUri: baseUri);
 
     try {
       final accessState = await _cloudflareAccess.ensureAccessSession(client);
       if (accessState == CloudflareAccessState.accessLoginRequired) {
-        return LoginNeedsCloudflareAccess(baseUri: baseUri, profileId: profileId);
+        return LoginNeedsCloudflareAccess(
+          baseUri: baseUri,
+          profileId: effectiveProfileId,
+        );
       }
       if (accessState == CloudflareAccessState.accessForbidden) {
         throw const CloudflareAccessException(
@@ -64,7 +68,7 @@ class AuthSessionService {
 
         return LoginNeedsRecaptcha(
           baseUri: baseUri,
-          profileId: profileId,
+          profileId: effectiveProfileId,
           siteKey: siteKey,
         );
       }
@@ -75,7 +79,7 @@ class AuthSessionService {
         path: '/auth/login',
         headers: _formHeaders(csrfToken),
         body: _formBody(<String, Object?>{
-          if (csrfToken != null) '_token': csrfToken,
+          '_token': ?csrfToken,
           'user': username,
           'password': password,
           if (recaptcha?.isNotEmpty == true) 'g-recaptcha-response': recaptcha,
@@ -87,7 +91,7 @@ class AuthSessionService {
       if (data['complete'] == false) {
         return LoginNeedsTwoFactor(
           baseUri: baseUri,
-          profileId: profileId,
+          profileId: effectiveProfileId,
           confirmationToken: data['confirmation_token']?.toString() ?? '',
           csrfToken: csrfToken,
         );
@@ -96,7 +100,10 @@ class AuthSessionService {
       return _finishAuthenticatedLogin(client, baseUri);
     } on CloudflareAccessException catch (error) {
       if (error.state != CloudflareAccessState.accessLoginRequired) rethrow;
-      return LoginNeedsCloudflareAccess(baseUri: baseUri, profileId: profileId);
+      return LoginNeedsCloudflareAccess(
+        baseUri: baseUri,
+        profileId: effectiveProfileId,
+      );
     }
   }
 
@@ -116,7 +123,7 @@ class AuthSessionService {
       path: '/auth/login/checkpoint',
       headers: _formHeaders(effectiveCsrfToken),
       body: _formBody(<String, Object?>{
-        if (effectiveCsrfToken != null) '_token': effectiveCsrfToken,
+        '_token': ?effectiveCsrfToken,
         'confirmation_token': confirmationToken,
         if (authenticationCode?.isNotEmpty == true)
           'authentication_code': authenticationCode,
@@ -129,10 +136,9 @@ class AuthSessionService {
   }
 
   Future<ClientAccount> getAccount(ActiveAccount active) {
-    return ClientApi(_clientFor(
-      profileId: active.profileId,
-      baseUri: active.baseUri,
-    )).getAccount();
+    return ClientApi(
+      _clientFor(profileId: active.profileId, baseUri: active.baseUri),
+    ).getAccount();
   }
 
   Future<bool> isAuthenticated(ActiveAccount active) async {
@@ -145,13 +151,16 @@ class AuthSessionService {
   }
 
   Future<void> logout(ActiveAccount active) async {
-    final client = _clientFor(profileId: active.profileId, baseUri: active.baseUri);
+    final client = _clientFor(
+      profileId: active.profileId,
+      baseUri: active.baseUri,
+    );
     try {
       await client.request<void>(
         method: 'POST',
         path: '/auth/logout',
         responseKind: HttpResponseKind.empty,
-        parse: (_, __) {},
+        parse: (_, _) {},
       );
     } on AppException {
       // Local logout should still clear secrets if the remote session is gone.
@@ -162,6 +171,24 @@ class AuthSessionService {
       baseUri: active.baseUri,
     );
     await _credentialManager.removeAccount(active.account.id);
+  }
+
+  Future<void> clearAccountSession({
+    required AccountProfile account,
+    required PanelProfile panel,
+  }) async {
+    await _cloudflareAccess.clearAccessSession(
+      profileId: account.id,
+      baseUri: Uri.parse(panel.baseUrl),
+    );
+  }
+
+  Future<void> forgetAccount({
+    required AccountProfile account,
+    required PanelProfile panel,
+  }) async {
+    await clearAccountSession(account: account, panel: panel);
+    await _credentialManager.removeAccount(account.id);
   }
 
   Future<void> importCloudflareCookies({
@@ -185,7 +212,10 @@ class AuthSessionService {
     );
 
     if (active.profileId != client.profileId) {
-      await _copyCookies(fromProfileId: client.profileId, toProfileId: active.profileId);
+      await _copyCookies(
+        fromProfileId: client.profileId,
+        toProfileId: active.profileId,
+      );
     }
 
     return LoginSucceeded(active);
@@ -232,7 +262,7 @@ class AuthSessionService {
   Map<String, String> _formHeaders(String? csrfToken) {
     return <String, String>{
       'Content-Type': 'application/x-www-form-urlencoded',
-      if (csrfToken != null) 'X-CSRF-TOKEN': csrfToken,
+      'X-CSRF-TOKEN': ?csrfToken,
     };
   }
 
@@ -258,10 +288,7 @@ class _PterodactylLoginPage {
 }
 
 String? extractPterodactylCsrfToken(String html) {
-  final tagPattern = RegExp(
-    r'<(?:meta|input)\s+[^>]*>',
-    caseSensitive: false,
-  );
+  final tagPattern = RegExp(r'<(?:meta|input)\s+[^>]*>', caseSensitive: false);
   for (final match in tagPattern.allMatches(html)) {
     final tag = match.group(0) ?? '';
     final attributes = _htmlAttributes(tag);

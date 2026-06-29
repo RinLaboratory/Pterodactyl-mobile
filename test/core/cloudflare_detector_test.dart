@@ -64,6 +64,28 @@ void main() {
 
       expect(detector.isLoginRequired(response), isFalse);
     });
+
+    test('keeps Access headers authoritative on 401 JSON responses', () {
+      final response = _response(
+        statusCode: 401,
+        headers: <String, List<String>>{
+          'content-type': <String>['application/json'],
+          'www-authenticate': <String>[
+            'Cloudflare-Access resource_metadata="https://panel.test/api/client"',
+          ],
+        },
+        data: <String, Object?>{
+          'errors': <Object?>[
+            <String, Object?>{
+              'code': 'AuthenticationException',
+              'detail': 'Unauthenticated.',
+            },
+          ],
+        },
+      );
+
+      expect(detector.isLoginRequired(response), isTrue);
+    });
   });
 }
 

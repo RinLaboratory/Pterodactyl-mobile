@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:pterodactyl_mobile/src/features/components/custom/top_bar.dart';
+import 'package:pterodactyl_mobile/src/features/components/providers/app_surface.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 class RecaptchaChallengeScreen extends StatefulWidget {
@@ -28,82 +30,130 @@ class _RecaptchaChallengeScreenState extends State<RecaptchaChallengeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final colors = theme.colorScheme;
     return Scaffold(
-      body: SafeArea(
+      body: ColoredBox(
+        color: colors.background,
         child: Column(
           children: <Widget>[
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: ShadCard(
-                title: const Text('reCAPTCHA'),
-                description: Text(_currentUri?.host ?? widget.baseUri.host),
-                child: Row(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              child: SafeArea(
+                bottom: false,
+                child: Column(
                   children: <Widget>[
-                    Expanded(
-                      child: Text(_statusText),
+                    AppTopBar(
+                      title: 'Authentication',
+                      subtitle: _currentUri?.host ?? widget.baseUri.host,
+                      leading: ShadIconButton.ghost(
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                      actions: <Widget>[
+                        ShadButton.outline(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: const Text('Cancelar'),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    ShadButton.outline(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Cancelar'),
+                    AppSurface(
+                      child: Row(
+                        children: <Widget>[
+                          Icon(Icons.security_outlined, color: colors.primary),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  'reCAPTCHA',
+                                  style: theme.textTheme.h4.copyWith(
+                                    color: colors.foreground,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _statusText,
+                                  style: theme.textTheme.muted.copyWith(
+                                    color: _error == null
+                                        ? colors.mutedForeground
+                                        : colors.destructive,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
             Expanded(
-              child: InAppWebView(
-                initialUrlRequest: URLRequest(
-                  url: WebUri.uri(widget.baseUri.resolve('/auth/login')),
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                decoration: BoxDecoration(
+                  border: Border.all(color: colors.border),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                initialSettings: InAppWebViewSettings(
-                  sharedCookiesEnabled: true,
-                  thirdPartyCookiesEnabled: true,
-                  javaScriptEnabled: true,
-                ),
-                onWebViewCreated: (controller) {
-                  controller.addJavaScriptHandler(
-                    handlerName: 'pteroRecaptchaToken',
-                    callback: (args) {
-                      final rawToken = args.isEmpty ? null : args.first;
-                      final token = rawToken?.toString().trim() ?? '';
-                      if (token.isEmpty || _completed || !mounted) return null;
+                clipBehavior: Clip.antiAlias,
+                child: InAppWebView(
+                  initialUrlRequest: URLRequest(
+                    url: WebUri.uri(widget.baseUri.resolve('/auth/login')),
+                  ),
+                  initialSettings: InAppWebViewSettings(
+                    sharedCookiesEnabled: true,
+                    thirdPartyCookiesEnabled: true,
+                    javaScriptEnabled: true,
+                  ),
+                  onWebViewCreated: (controller) {
+                    controller.addJavaScriptHandler(
+                      handlerName: 'pteroRecaptchaToken',
+                      callback: (args) {
+                        final rawToken = args.isEmpty ? null : args.first;
+                        final token = rawToken?.toString().trim() ?? '';
+                        if (token.isEmpty || _completed || !mounted) {
+                          return null;
+                        }
 
-                      _completed = true;
-                      Navigator.of(context).pop(token);
-                      return null;
-                    },
-                  );
-                  controller.addJavaScriptHandler(
-                    handlerName: 'pteroRecaptchaError',
-                    callback: (args) {
-                      if (!mounted || _completed) return null;
-                      final rawError = args.isEmpty ? null : args.first;
-                      setState(() {
-                        _solving = false;
-                        _error = rawError == null
-                            ? 'No se pudo resolver reCAPTCHA.'
-                            : rawError.toString();
-                      });
-                      return null;
-                    },
-                  );
-                },
-                onLoadStart: (_, url) {
-                  setState(() {
-                    _currentUri = url?.uriValue;
-                    _loading = true;
-                    _error = null;
-                  });
-                },
-                onLoadStop: (controller, url) async {
-                  final uri = url?.uriValue;
-                  setState(() {
-                    _currentUri = uri;
-                    _loading = false;
-                  });
-                  await _solveIfPanelPage(controller, uri);
-                },
+                        _completed = true;
+                        Navigator.of(context).pop(token);
+                        return null;
+                      },
+                    );
+                    controller.addJavaScriptHandler(
+                      handlerName: 'pteroRecaptchaError',
+                      callback: (args) {
+                        if (!mounted || _completed) return null;
+                        final rawError = args.isEmpty ? null : args.first;
+                        setState(() {
+                          _solving = false;
+                          _error = rawError == null
+                              ? 'No se pudo resolver reCAPTCHA.'
+                              : rawError.toString();
+                        });
+                        return null;
+                      },
+                    );
+                  },
+                  onLoadStart: (_, url) {
+                    setState(() {
+                      _currentUri = url?.uriValue;
+                      _loading = true;
+                      _error = null;
+                    });
+                  },
+                  onLoadStop: (controller, url) async {
+                    final uri = url?.uriValue;
+                    setState(() {
+                      _currentUri = uri;
+                      _loading = false;
+                    });
+                    await _solveIfPanelPage(controller, uri);
+                  },
+                ),
               ),
             ),
           ],

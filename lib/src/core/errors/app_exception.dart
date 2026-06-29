@@ -57,6 +57,19 @@ class PterodactylApiException extends AppException {
   }) : super(message, layer: FailureLayer.pterodactyl);
 
   final List<PterodactylApiError> errors;
+
+  bool get isUnauthenticatedSession {
+    if (statusCode != 401) return false;
+
+    return errors.any((error) {
+      final code = error.code.trim().toLowerCase();
+      final detail = error.detail.trim().toLowerCase();
+      return code == 'authenticationexception' ||
+          code == 'unauthenticated' ||
+          detail == 'unauthenticated' ||
+          detail == 'unauthenticated.';
+    });
+  }
 }
 
 class CloudflareAccessException extends AppException {

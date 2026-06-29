@@ -6,10 +6,9 @@ import 'package:pterodactyl_mobile/src/core/http/secure_cookie_store.dart';
 
 class CloudflareAccessService {
   const CloudflareAccessService({
-    required SecureCookieStore cookieStore,
-    CloudflareDetector detector = const CloudflareDetector(),
-  })  : _cookieStore = cookieStore,
-        _detector = detector;
+    required this._cookieStore,
+    this._detector = const CloudflareDetector(),
+  });
 
   final SecureCookieStore _cookieStore;
   final CloudflareDetector _detector;

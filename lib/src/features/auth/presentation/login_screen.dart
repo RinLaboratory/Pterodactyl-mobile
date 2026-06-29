@@ -1,16 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pterodactyl_mobile/src/core/di/providers.dart';
 import 'package:pterodactyl_mobile/src/core/errors/app_exception.dart';
 import 'package:pterodactyl_mobile/src/features/auth/models/auth_models.dart';
+import 'package:pterodactyl_mobile/src/features/components/custom/ptero_brand_header.dart';
+import 'package:pterodactyl_mobile/src/features/components/providers/app_page.dart';
+import 'package:pterodactyl_mobile/src/features/components/providers/app_surface.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'cloudflare_access_screen.dart';
 import 'recaptcha_challenge_screen.dart';
 
+class LoginPrefill {
+  const LoginPrefill({this.baseUrl, this.username, this.profileId});
+
+  final String? baseUrl;
+  final String? username;
+  final String? profileId;
+}
+
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({this.prefill = const LoginPrefill(), super.key});
+
+  final LoginPrefill prefill;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -20,17 +34,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _baseUrlController = TextEditingController();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _twoFactorController = TextEditingController();
+  final _recoveryTokenController = TextEditingController();
 
-  late Future<CredentialVault> _vaultFuture;
   LoginNeedsTwoFactor? _twoFactor;
+  String _otpValue = '';
   String? _error;
   bool _loading = false;
+  bool _usingRecoveryToken = false;
 
   @override
   void initState() {
     super.initState();
-    _vaultFuture = ref.read(credentialManagerProvider).loadVault();
+    _baseUrlController.text = widget.prefill.baseUrl ?? '';
+    _usernameController.text = widget.prefill.username ?? '';
+    _baseUrlController.addListener(_refreshSubmitState);
+    _usernameController.addListener(_refreshSubmitState);
+    _passwordController.addListener(_refreshSubmitState);
+    _recoveryTokenController.addListener(_refreshSubmitState);
   }
 
   @override
@@ -38,81 +58,99 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _baseUrlController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
-    _twoFactorController.dispose();
+    _recoveryTokenController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.all(20),
-              children: <Widget>[
-                _SavedAccounts(
-                  vaultFuture: _vaultFuture,
-                  onSelected: _selectSavedAccount,
-                ),
-                const SizedBox(height: 16),
-                ShadCard(
-                  title: const Text('Pterodactyl Mobile'),
-                  description: const Text('Conecta un panel y autentica tu cuenta.'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      const SizedBox(height: 16),
-                      if (_error != null) ...<Widget>[
-                        ShadAlert(
-                          title: const Text('No se pudo iniciar sesion'),
-                          description: Text(_error!),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      if (_twoFactor == null) ..._buildPasswordFields() else ..._buildTwoFactorFields(),
-                      const SizedBox(height: 16),
-                      ShadButton(
-                        onPressed: _loading ? null : _submit,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            if (_loading) ...const <Widget>[
-                              SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
-                              SizedBox(width: 10),
-                            ],
-                            Text(_twoFactor == null ? 'Iniciar sesion' : 'Verificar 2FA'),
-                          ],
-                        ),
-                      ),
-                      if (_twoFactor != null) ...<Widget>[
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: _loading
-                              ? null
-                              : () {
-                                  setState(() {
-                                    _twoFactor = null;
-                                    _twoFactorController.clear();
-                                    _error = null;
-                                  });
-                                },
-                          child: const Text('Volver a credenciales'),
-                        ),
-                      ],
-                    ],
+      body: AppPage(
+        maxWidth: 520,
+        child: ListView(
+          children: <Widget>[
+            const SizedBox(height: 16),
+            const Center(child: PteroBrandHeader()),
+            const SizedBox(height: 22),
+            AppSurface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    _twoFactor == null ? 'Iniciar sesion' : 'Device checkpoint',
+                    style: theme.textTheme.h3.copyWith(
+                      color: theme.colorScheme.foreground,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  Text(
+                    _twoFactor == null
+                        ? 'Conecta un panel y autentica tu cuenta.'
+                        : 'Ingresa el codigo TOTP o usa un recovery token.',
+                    style: theme.textTheme.muted.copyWith(
+                      color: theme.colorScheme.mutedForeground,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  if (_error != null) ...<Widget>[
+                    ShadAlert.destructive(
+                      title: const Text('No se pudo iniciar sesion'),
+                      description: Text(_error!),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (_twoFactor == null)
+                    ..._buildPasswordFields()
+                  else
+                    ..._buildTwoFactorFields(),
+                  const SizedBox(height: 18),
+                  ShadButton(
+                    onPressed: _canSubmit ? _submit : null,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (_loading) ...const <Widget>[
+                          SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          SizedBox(width: 10),
+                        ],
+                        Text(
+                          _twoFactor == null
+                              ? 'Iniciar sesion'
+                              : 'Verificar 2FA',
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_twoFactor != null) ...<Widget>[
+                    const SizedBox(height: 10),
+                    ShadButton.ghost(
+                      onPressed: _loading ? null : _resetTwoFactor,
+                      child: const Text('Volver a credenciales'),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ),
+            const SizedBox(height: 14),
+            ShadButton.outline(
+              onPressed: _loading ? null : () => context.go('/accounts'),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(LucideIcons.userCog, size: 18),
+                  SizedBox(width: 8),
+                  Text('Gestor de cuentas'),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -120,47 +158,152 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   List<Widget> _buildPasswordFields() {
     return <Widget>[
-      const Text('Panel base URL'),
-      const SizedBox(height: 8),
+      const _FieldLabel('Panel URL'),
       ShadInput(
+        key: const Key('login-panel-url'),
         controller: _baseUrlController,
         placeholder: const Text('https://panel.example.com'),
+        keyboardType: TextInputType.url,
+        textInputAction: TextInputAction.next,
       ),
       const SizedBox(height: 14),
-      const Text('Usuario o email'),
-      const SizedBox(height: 8),
+      const _FieldLabel('Username or Email'),
       ShadInput(
+        key: const Key('login-username'),
         controller: _usernameController,
         placeholder: const Text('rin@example.com'),
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: TextInputAction.next,
       ),
       const SizedBox(height: 14),
-      const Text('Password'),
-      const SizedBox(height: 8),
+      const _FieldLabel('Password'),
       ShadInput(
+        key: const Key('login-password'),
         controller: _passwordController,
         obscureText: true,
         placeholder: const Text('********'),
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) {
+          if (_canSubmit) _submit();
+        },
       ),
     ];
   }
 
   List<Widget> _buildTwoFactorFields() {
+    if (_usingRecoveryToken) {
+      return <Widget>[
+        const _FieldLabel('Recovery token'),
+        ShadInput(
+          key: const Key('two-factor-recovery-token'),
+          controller: _recoveryTokenController,
+          placeholder: const Text('xxxx-xxxx-xxxx'),
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) {
+            if (_canSubmit) _submit();
+          },
+        ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ShadButton.ghost(
+            onPressed: _loading ? null : _useOtpMode,
+            child: const Text('Usar codigo TOTP'),
+          ),
+        ),
+      ];
+    }
+
     return <Widget>[
-      const ShadAlert(
-        title: Text('Se requiere 2FA'),
-        description: Text('Ingresa un codigo TOTP o recovery token.'),
+      const _FieldLabel('2FA'),
+      Center(
+        child: ShadInputOTP(
+          key: const Key('two-factor-otp'),
+          maxLength: 6,
+          keyboardType: TextInputType.number,
+          inputFormatters: <TextInputFormatter>[
+            FilteringTextInputFormatter.digitsOnly,
+          ],
+          onChanged: (value) {
+            setState(() {
+              _otpValue = value.replaceAll(' ', '').trim();
+              _error = null;
+            });
+          },
+          children: const <Widget>[
+            ShadInputOTPGroup(
+              children: <Widget>[
+                ShadInputOTPSlot(),
+                ShadInputOTPSlot(),
+                ShadInputOTPSlot(),
+              ],
+            ),
+            Icon(Icons.more_horiz, size: 18),
+            ShadInputOTPGroup(
+              children: <Widget>[
+                ShadInputOTPSlot(),
+                ShadInputOTPSlot(),
+                ShadInputOTPSlot(),
+              ],
+            ),
+          ],
+        ),
       ),
-      const SizedBox(height: 14),
-      const Text('Codigo 2FA'),
-      const SizedBox(height: 8),
-      ShadInput(
-        controller: _twoFactorController,
-        placeholder: const Text('123456'),
+      const SizedBox(height: 10),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: ShadButton.ghost(
+          onPressed: _loading ? null : _useRecoveryTokenMode,
+          child: const Text('Usar recovery token'),
+        ),
       ),
     ];
   }
 
+  bool get _canSubmit {
+    if (_loading) return false;
+    if (_twoFactor != null) {
+      return _usingRecoveryToken
+          ? _recoveryTokenController.text.trim().isNotEmpty
+          : _otpValue.length == 6;
+    }
+    return _baseUrlController.text.trim().isNotEmpty &&
+        _usernameController.text.trim().isNotEmpty &&
+        _passwordController.text.isNotEmpty;
+  }
+
+  void _refreshSubmitState() {
+    if (mounted) setState(() => _error = null);
+  }
+
+  void _resetTwoFactor() {
+    setState(() {
+      _twoFactor = null;
+      _otpValue = '';
+      _recoveryTokenController.clear();
+      _usingRecoveryToken = false;
+      _error = null;
+    });
+  }
+
+  void _useRecoveryTokenMode() {
+    setState(() {
+      _usingRecoveryToken = true;
+      _otpValue = '';
+      _error = null;
+    });
+  }
+
+  void _useOtpMode() {
+    setState(() {
+      _usingRecoveryToken = false;
+      _recoveryTokenController.clear();
+      _error = null;
+    });
+  }
+
   Future<void> _submit() async {
+    if (!_canSubmit) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -179,32 +322,44 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  Future<void> _selectSavedAccount(AccountProfile account) async {
-    await ref.read(credentialManagerProvider).setActiveAccount(account.id);
-    ref.invalidate(activeAccountProvider);
-    if (mounted) context.go('/dashboard');
-  }
-
   Future<LoginOutcome> _passwordLogin({String? recaptcha}) {
-    return ref.read(authSessionServiceProvider).login(
+    return ref
+        .read(authSessionServiceProvider)
+        .login(
           baseUrl: _baseUrlController.text,
           username: _usernameController.text.trim(),
           password: _passwordController.text,
           recaptcha: recaptcha,
+          profileId: _prefillProfileIdForLogin,
         );
   }
 
-  Future<LoginOutcome> _completeTwoFactor(LoginNeedsTwoFactor twoFactor) {
-    final value = _twoFactorController.text.trim();
-    final isRecoveryToken = value.contains('-') || value.length > 8;
+  String? get _prefillProfileIdForLogin {
+    final profileId = widget.prefill.profileId;
+    if (profileId == null || profileId.isEmpty) return null;
+    if (_baseUrlController.text.trim() !=
+        (widget.prefill.baseUrl ?? '').trim()) {
+      return null;
+    }
+    if (_usernameController.text.trim() !=
+        (widget.prefill.username ?? '').trim()) {
+      return null;
+    }
+    return profileId;
+  }
 
-    return ref.read(authSessionServiceProvider).completeTwoFactor(
+  Future<LoginOutcome> _completeTwoFactor(LoginNeedsTwoFactor twoFactor) {
+    return ref
+        .read(authSessionServiceProvider)
+        .completeTwoFactor(
           baseUri: twoFactor.baseUri,
           profileId: twoFactor.profileId,
           confirmationToken: twoFactor.confirmationToken,
           csrfToken: twoFactor.csrfToken,
-          authenticationCode: isRecoveryToken ? null : value,
-          recoveryToken: isRecoveryToken ? value : null,
+          authenticationCode: _usingRecoveryToken ? null : _otpValue,
+          recoveryToken: _usingRecoveryToken
+              ? _recoveryTokenController.text.trim()
+              : null,
         );
   }
 
@@ -214,7 +369,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ref.invalidate(activeAccountProvider);
         if (mounted) context.go('/dashboard');
       case LoginNeedsTwoFactor():
-        setState(() => _twoFactor = outcome);
+        setState(() {
+          _twoFactor = outcome;
+          _otpValue = '';
+          _recoveryTokenController.clear();
+          _usingRecoveryToken = false;
+        });
       case LoginNeedsRecaptcha():
         await _handleRecaptcha(outcome);
       case LoginNeedsCloudflareAccess():
@@ -250,7 +410,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
     if (completed != true) return;
 
-    await ref.read(authSessionServiceProvider).importCloudflareCookies(
+    await ref
+        .read(authSessionServiceProvider)
+        .importCloudflareCookies(
           profileId: outcome.profileId,
           baseUri: outcome.baseUri,
         );
@@ -265,99 +427,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 }
 
-class _SavedAccounts extends StatelessWidget {
-  const _SavedAccounts({
-    required this.vaultFuture,
-    required this.onSelected,
-  });
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.label);
 
-  final Future<CredentialVault> vaultFuture;
-  final ValueChanged<AccountProfile> onSelected;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<CredentialVault>(
-      future: vaultFuture,
-      builder: (context, snapshot) {
-        final vault = snapshot.data;
-        if (vault == null || vault.accounts.isEmpty) {
-          return const SizedBox.shrink();
-        }
-
-        return ShadCard(
-          title: const Text('Cuentas guardadas'),
-          description: const Text('Cambia entre paneles y usuarios autenticados.'),
-          child: Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Column(
-              children: <Widget>[
-                for (final account in vault.accounts)
-                  _SavedAccountTile(
-                    account: account,
-                    panel: _panelFor(vault, account),
-                    selected: account.id == vault.activeAccountId,
-                    onPressed: () => onSelected(account),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  PanelProfile? _panelFor(CredentialVault vault, AccountProfile account) {
-    for (final panel in vault.panels) {
-      if (panel.id == account.panelId) return panel;
-    }
-    return null;
-  }
-}
-
-class _SavedAccountTile extends StatelessWidget {
-  const _SavedAccountTile({
-    required this.account,
-    required this.panel,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  final AccountProfile account;
-  final PanelProfile? panel;
-  final bool selected;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  account.displayName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  '${account.email} - ${panel?.displayName ?? account.panelId}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          if (selected) const ShadBadge(child: Text('Activa')),
-          const SizedBox(width: 8),
-          ShadButton(
-            onPressed: onPressed,
-            child: const Text('Usar'),
-          ),
-        ],
+      child: Text(
+        label,
+        style: theme.textTheme.small.copyWith(
+          color: theme.colorScheme.foreground,
+        ),
       ),
     );
   }

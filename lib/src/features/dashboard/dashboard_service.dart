@@ -60,6 +60,11 @@ class DashboardService {
           try {
             final stats = await api.getServerResources(server.identifier);
             return DashboardServer(server: server, stats: stats);
+          } on CloudflareAccessException {
+            rethrow;
+          } on PterodactylApiException catch (error) {
+            if (error.isUnauthenticatedSession) rethrow;
+            return DashboardServer(server: server, statsError: error);
           } on Object catch (error) {
             return DashboardServer(server: server, statsError: error);
           }

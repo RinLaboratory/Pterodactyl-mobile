@@ -15,12 +15,10 @@ class PanelHttpClient {
   PanelHttpClient({
     required this.profileId,
     required this.baseUri,
-    required SecureCookieStore cookieStore,
+    required this._cookieStore,
     Dio? dio,
-    CloudflareDetector cloudflareDetector = const CloudflareDetector(),
-  }) : _cookieStore = cookieStore,
-       _dio = dio ?? Dio(),
-       _cloudflareDetector = cloudflareDetector;
+    this._cloudflareDetector = const CloudflareDetector(),
+  }) : _dio = dio ?? Dio();
 
   final String profileId;
   final Uri baseUri;
@@ -44,7 +42,7 @@ class PanelHttpClient {
       method: 'GET',
       path: '/sanctum/csrf-cookie',
       responseKind: HttpResponseKind.empty,
-      parse: (_, __) {},
+      parse: (_, _) {},
     );
   }
 
