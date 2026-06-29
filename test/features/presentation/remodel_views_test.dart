@@ -118,11 +118,54 @@ void main() {
     expect(find.text('Server List'), findsOneWidget);
     expect(find.text('Notifications'), findsOneWidget);
     expect(find.text('Account'), findsOneWidget);
+    expect(find.text('Hello Jhon Doe'), findsOneWidget);
+    expect(find.text('panel.example.com'), findsNothing);
+    expect(find.text('Last incident'), findsOneWidget);
+    expect(find.text('No hay incidentes recientes.'), findsOneWidget);
+
+    await tester.tap(find.text('Server List'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.chevron_right), findsOneWidget);
 
     await tester.tap(find.text('Notifications'));
     await tester.pumpAndSettle();
     expect(find.text('Sin notificaciones'), findsOneWidget);
   });
+
+  testWidgets(
+    'account manager back returns to authenticated account tab',
+    (tester) async {
+      final active = _activeAccount();
+      await tester.pumpWidget(
+        _routerApp(
+          initialLocation: '/dashboard',
+          vault: _vaultWithAccount(),
+          active: active,
+          dashboard: _FakeDashboardService(
+            DashboardSnapshot(
+              activeAccount: active,
+              servers: <DashboardServer>[_dashboardServer()],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
+      await tester.tap(_buttonFinder('Account manager'));
+      await tester.pumpAndSettle();
+      expect(find.text('Switch account'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsNothing);
+      expect(find.text('Switch account'), findsNothing);
+      expect(find.text('Jhon Doe'), findsOneWidget);
+      expect(find.text('jhon@example.com'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'dashboard unauthenticated session redirects to prefilled login',
@@ -148,6 +191,84 @@ void main() {
       expect(find.text('No se pudo cargar el dashboard'), findsNothing);
     },
   );
+
+  testWidgets('dashboard resolves Cloudflare access and retries load', (
+    tester,
+  ) async {
+    final active = _activeAccount();
+    final auth = _FakeAuthSessionService();
+    final dashboard = _FakeDashboardService.sequence(<Object>[
+      _cloudflareLoginRequiredError(),
+      DashboardSnapshot(
+        activeAccount: active,
+        servers: <DashboardServer>[_dashboardServer()],
+      ),
+    ]);
+    var launcherCalls = 0;
+    Uri? launchedUri;
+
+    await tester.pumpWidget(
+      _app(
+        DashboardScreen(
+          cloudflareAccessLauncher: (context, baseUri) async {
+            launcherCalls++;
+            launchedUri = baseUri;
+            return true;
+          },
+        ),
+        vault: _vaultWithAccount(),
+        active: active,
+        auth: auth,
+        dashboard: dashboard,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(launcherCalls, 1);
+    expect(launchedUri, active.baseUri);
+    expect(auth.importCloudflareCookiesCount, 1);
+    expect(auth.importedCloudflareProfileId, 'account-1');
+    expect(auth.importedCloudflareBaseUri, active.baseUri);
+    expect(dashboard.loadCount, 2);
+    expect(find.text('No se pudo cargar el dashboard'), findsNothing);
+    expect(find.text('Hello Jhon Doe'), findsOneWidget);
+  });
+
+  testWidgets('dashboard shows Cloudflare error when access is cancelled', (
+    tester,
+  ) async {
+    final active = _activeAccount();
+    final auth = _FakeAuthSessionService();
+    final dashboard = _FakeDashboardService.error(
+      _cloudflareLoginRequiredError(),
+    );
+    var launcherCalls = 0;
+
+    await tester.pumpWidget(
+      _app(
+        DashboardScreen(
+          cloudflareAccessLauncher: (context, baseUri) async {
+            launcherCalls++;
+            return false;
+          },
+        ),
+        vault: _vaultWithAccount(),
+        active: active,
+        auth: auth,
+        dashboard: dashboard,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(launcherCalls, 1);
+    expect(auth.importCloudflareCookiesCount, 0);
+    expect(dashboard.loadCount, 1);
+    expect(find.text('No se pudo cargar el dashboard'), findsOneWidget);
+    expect(
+      find.text('Cloudflare Access requiere autenticacion.'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('update credentials reuses account profile for login', (
     tester,
@@ -279,6 +400,7 @@ Widget _routerApp({
   AuthSessionService? auth,
   ActiveAccount? active,
   DashboardService? dashboard,
+  CloudflareAccessLauncher? cloudflareAccessLauncher,
 }) {
   final router = GoRouter(
     initialLocation: initialLocation,
@@ -289,7 +411,11 @@ Widget _routerApp({
       ),
       GoRoute(
         path: '/dashboard',
-        builder: (context, state) => const DashboardScreen(),
+        builder: (context, state) => cloudflareAccessLauncher == null
+            ? const DashboardScreen()
+            : DashboardScreen(
+                cloudflareAccessLauncher: cloudflareAccessLauncher,
+              ),
       ),
       GoRoute(
         path: '/login',
@@ -412,6 +538,13 @@ PterodactylApiException _unauthenticatedSessionError() {
   );
 }
 
+CloudflareAccessException _cloudflareLoginRequiredError() {
+  return const CloudflareAccessException(
+    'Cloudflare Access requiere autenticacion.',
+    state: CloudflareAccessState.accessLoginRequired,
+  );
+}
+
 class _FakeCredentialManager implements CredentialManager {
   _FakeCredentialManager(this.vault);
 
@@ -451,6 +584,9 @@ class _FakeAuthSessionService implements AuthSessionService {
   String? submittedProfileId;
   String? submittedOtp;
   String? submittedRecoveryToken;
+  String? importedCloudflareProfileId;
+  Uri? importedCloudflareBaseUri;
+  int importCloudflareCookiesCount = 0;
 
   @override
   Future<LoginOutcome> login({
@@ -509,7 +645,11 @@ class _FakeAuthSessionService implements AuthSessionService {
   Future<void> importCloudflareCookies({
     required String profileId,
     required Uri baseUri,
-  }) async {}
+  }) async {
+    importCloudflareCookiesCount++;
+    importedCloudflareProfileId = profileId;
+    importedCloudflareBaseUri = baseUri;
+  }
 
   @override
   Future<bool> isAuthenticated(ActiveAccount active) async => true;
@@ -519,14 +659,28 @@ class _FakeAuthSessionService implements AuthSessionService {
 }
 
 class _FakeDashboardService implements DashboardService {
-  const _FakeDashboardService(this.snapshot) : error = null;
-  const _FakeDashboardService.error(this.error) : snapshot = null;
+  _FakeDashboardService(this.snapshot) : error = null, results = null;
+  _FakeDashboardService.error(this.error) : snapshot = null, results = null;
+  _FakeDashboardService.sequence(this.results) : snapshot = null, error = null;
 
   final DashboardSnapshot? snapshot;
   final Object? error;
+  final List<Object>? results;
+  int loadCount = 0;
 
   @override
   Future<DashboardSnapshot> load(ActiveAccount activeAccount) async {
+    loadCount++;
+    final results = this.results;
+    if (results != null) {
+      final index = loadCount - 1;
+      final result = results[
+        index < results.length ? index : results.length - 1
+      ];
+      if (result is DashboardSnapshot) return result;
+      throw result;
+    }
+
     final error = this.error;
     if (error != null) throw error;
     return snapshot!;

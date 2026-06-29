@@ -23,23 +23,107 @@ void main() {
       expect(overview.onlineFraction, '2/3');
     });
 
-    test('selects hottest server from resource fractions', () {
-      final hot = _dashboardServer(
-        name: 'hot',
+    test('selects hottest server by cpu before disk and memory', () {
+      final cpuHot = _dashboardServer(
+        name: 'cpu-hot',
         state: 'running',
+        cpuAbsolute: 80,
+        memoryBytes: 100 * 1024 * 1024,
+        diskBytes: 100 * 1024 * 1024,
+      );
+      final resourceHot = _dashboardServer(
+        name: 'resource-hot',
+        state: 'running',
+        cpuAbsolute: 70,
+        memoryBytes: 900 * 1024 * 1024,
+        diskBytes: 950 * 1024 * 1024,
+      );
+
+      final overview = buildDashboardOverview(<DashboardServer>[
+        resourceHot,
+        cpuHot,
+      ]);
+
+      expect(overview.hottestServer, cpuHot);
+      expect(overview.hasHighLoad, isFalse);
+      expect(overview.hottestLoad, .8);
+    });
+
+    test('breaks hottest server cpu ties by disk and then memory', () {
+      final lowerDisk = _dashboardServer(
+        name: 'lower-disk',
+        state: 'running',
+        cpuAbsolute: 80,
+        diskBytes: 400 * 1024 * 1024,
         memoryBytes: 900 * 1024 * 1024,
       );
-      final cool = _dashboardServer(
-        name: 'cool',
+      final higherDisk = _dashboardServer(
+        name: 'higher-disk',
         state: 'running',
-        cpuAbsolute: 25,
+        cpuAbsolute: 80,
+        diskBytes: 700 * 1024 * 1024,
+        memoryBytes: 100 * 1024 * 1024,
       );
 
-      final overview = buildDashboardOverview(<DashboardServer>[cool, hot]);
+      final diskOverview = buildDashboardOverview(<DashboardServer>[
+        lowerDisk,
+        higherDisk,
+      ]);
 
-      expect(overview.hottestServer, hot);
-      expect(overview.hasHighLoad, isTrue);
-      expect(overview.hottestLoad, .9);
+      expect(diskOverview.hottestServer, higherDisk);
+
+      final lowerMemory = _dashboardServer(
+        name: 'lower-memory',
+        state: 'running',
+        cpuAbsolute: 80,
+        diskBytes: 700 * 1024 * 1024,
+        memoryBytes: 300 * 1024 * 1024,
+      );
+      final higherMemory = _dashboardServer(
+        name: 'higher-memory',
+        state: 'running',
+        cpuAbsolute: 80,
+        diskBytes: 700 * 1024 * 1024,
+        memoryBytes: 800 * 1024 * 1024,
+      );
+
+      final memoryOverview = buildDashboardOverview(<DashboardServer>[
+        lowerMemory,
+        higherMemory,
+      ]);
+
+      expect(memoryOverview.hottestServer, higherMemory);
+    });
+
+    test('does not select offline servers as hottest server', () {
+      final offlineHot = _dashboardServer(
+        name: 'offline-hot',
+        state: 'offline',
+        cpuAbsolute: 100,
+        diskBytes: 1000 * 1024 * 1024,
+        memoryBytes: 1000 * 1024 * 1024,
+      );
+      final runningCool = _dashboardServer(
+        name: 'running-cool',
+        state: 'running',
+        cpuAbsolute: 10,
+        diskBytes: 100 * 1024 * 1024,
+        memoryBytes: 100 * 1024 * 1024,
+      );
+
+      final overview = buildDashboardOverview(<DashboardServer>[
+        offlineHot,
+        runningCool,
+      ]);
+
+      expect(overview.hottestServer, runningCool);
+
+      final offlineOnly = buildDashboardOverview(<DashboardServer>[
+        offlineHot,
+      ]);
+
+      expect(offlineOnly.hottestServer, isNull);
+      expect(offlineOnly.hottestLoad, 0);
     });
 
     test('handles snapshots without stats', () {
