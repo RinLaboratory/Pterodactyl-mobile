@@ -1,8 +1,3 @@
-import '../../core/http/panel_http_client.dart';
-import '../../core/http/secure_cookie_store.dart';
-import '../../pterodactyl/api/client_api.dart';
-import '../../pterodactyl/models/client_models.dart';
-import '../credentials/models/credential_models.dart';
 
 class DashboardServer {
   const DashboardServer({
@@ -15,6 +10,13 @@ class DashboardServer {
   final ServerStats? stats;
   final Object? statsError;
 }
+import 'package:pterodactyl_mobile/src/core/errors/app_exception.dart';
+import 'package:pterodactyl_mobile/src/core/http/panel_http_client.dart';
+import 'package:pterodactyl_mobile/src/core/http/secure_cookie_store.dart';
+import 'package:pterodactyl_mobile/src/features/credentials/models/active_account.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/api/client_api.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/models/client_server.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/models/dashboard_server.dart';
 
 class DashboardSnapshot {
   const DashboardSnapshot({required this.activeAccount, required this.servers});

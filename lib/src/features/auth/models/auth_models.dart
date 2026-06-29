@@ -1,4 +1,4 @@
-import '../../credentials/models/credential_models.dart';
+import 'package:pterodactyl_mobile/src/features/credentials/models/active_account.dart';
 
 sealed class LoginOutcome {
   const LoginOutcome();

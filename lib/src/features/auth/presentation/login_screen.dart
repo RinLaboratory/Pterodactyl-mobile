@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pterodactyl_mobile/src/core/di/providers.dart';
+import 'package:pterodactyl_mobile/src/core/errors/app_exception.dart';
+import 'package:pterodactyl_mobile/src/features/auth/models/auth_models.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../../../core/di/providers.dart';
-import '../../../core/errors/app_exception.dart';
-import '../../credentials/models/credential_models.dart';
-import '../models/auth_models.dart';
 import 'cloudflare_access_screen.dart';
 import 'recaptcha_challenge_screen.dart';
 

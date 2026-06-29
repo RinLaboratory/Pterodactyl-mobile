@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:pterodactyl_mobile/src/features/credentials/models/active_account.dart';
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../core/errors/app_exception.dart';
 import '../../core/http/secure_cookie_store.dart';
-import '../../features/credentials/models/credential_models.dart';
-import '../models/client_models.dart';
+import '../models/websocket_credentials.dart';
 import '../models/json_types.dart';
 import 'client_api.dart';
 

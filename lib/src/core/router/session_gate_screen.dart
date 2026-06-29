@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../di/providers.dart';
+import 'package:pterodactyl_mobile/src/core/di/providers.dart';
 
 class SessionGateScreen extends ConsumerWidget {
   const SessionGateScreen({super.key});

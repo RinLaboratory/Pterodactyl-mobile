@@ -1,9 +1,8 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-
-import '../../../core/errors/app_exception.dart';
-import '../../../core/http/cloudflare_detector.dart';
-import '../../../core/http/panel_http_client.dart';
-import '../../../core/http/secure_cookie_store.dart';
+import 'package:pterodactyl_mobile/src/core/errors/app_exception.dart';
+import 'package:pterodactyl_mobile/src/core/http/cloudflare_detector.dart';
+import 'package:pterodactyl_mobile/src/core/http/panel_http_client.dart';
+import 'package:pterodactyl_mobile/src/core/http/secure_cookie_store.dart';
 
 class CloudflareAccessService {
   const CloudflareAccessService({

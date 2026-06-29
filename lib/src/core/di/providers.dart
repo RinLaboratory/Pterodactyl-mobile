@@ -1,13 +1,12 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../../features/auth/services/auth_session_service.dart';
-import '../../features/auth/services/cloudflare_access_service.dart';
-import '../../features/credentials/credential_manager.dart';
-import '../../features/credentials/models/credential_models.dart';
-import '../../features/dashboard/dashboard_service.dart';
-import '../http/secure_cookie_store.dart';
-import '../storage/secure_json_store.dart';
+import 'package:pterodactyl_mobile/src/core/http/secure_cookie_store.dart';
+import 'package:pterodactyl_mobile/src/core/storage/secure_json_store.dart';
+import 'package:pterodactyl_mobile/src/features/auth/services/auth_session_service.dart';
+import 'package:pterodactyl_mobile/src/features/auth/services/cloudflare_access_service.dart';
+import 'package:pterodactyl_mobile/src/features/credentials/credential_manager.dart';
+import 'package:pterodactyl_mobile/src/features/credentials/models/active_account.dart';
+import 'package:pterodactyl_mobile/src/features/dashboard/dashboard_service.dart';
 
 final secureStorageProvider = Provider<FlutterSecureStorage>((ref) {
   return const FlutterSecureStorage();
