@@ -12,10 +12,7 @@ import '../models/json_types.dart';
 import 'client_api.dart';
 
 class WingsEvent {
-  const WingsEvent({
-    required this.event,
-    required this.args,
-  });
+  const WingsEvent({required this.event, required this.args});
 
   final String event;
   final List<Object?> args;
