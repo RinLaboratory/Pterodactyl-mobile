@@ -163,7 +163,7 @@ class HomeTab extends StatelessWidget {
             message: 'Esta cuenta no tiene servidores visibles.',
           )
         else
-          for (final server in snapshot.servers.take(4)) ...<Widget>[
+          for (final server in snapshot.servers.take(5)) ...<Widget>[
             ServerListCard(server: server),
             const SizedBox(height: 10),
           ],
