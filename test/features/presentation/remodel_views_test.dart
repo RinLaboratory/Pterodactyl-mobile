@@ -1,0 +1,534 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pterodactyl_mobile/src/core/di/providers.dart';
+import 'package:pterodactyl_mobile/src/core/errors/app_exception.dart';
+import 'package:pterodactyl_mobile/src/core/theme/app_theme.dart';
+import 'package:pterodactyl_mobile/src/features/auth/models/auth_models.dart';
+import 'package:pterodactyl_mobile/src/features/auth/presentation/login_screen.dart';
+import 'package:pterodactyl_mobile/src/features/auth/presentation/recaptcha_challenge_screen.dart';
+import 'package:pterodactyl_mobile/src/features/auth/services/auth_session_service.dart';
+import 'package:pterodactyl_mobile/src/features/components/custom/account_manager/screen.dart';
+import 'package:pterodactyl_mobile/src/features/credentials/credential_manager.dart';
+import 'package:pterodactyl_mobile/src/features/credentials/models/account_profile.dart';
+import 'package:pterodactyl_mobile/src/features/credentials/models/active_account.dart';
+import 'package:pterodactyl_mobile/src/features/credentials/models/credential_vault.dart';
+import 'package:pterodactyl_mobile/src/features/credentials/models/panel_profile.dart';
+import 'package:pterodactyl_mobile/src/features/dashboard/dashboard_service.dart';
+import 'package:pterodactyl_mobile/src/features/dashboard/presentation/dashboard_screen.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/models/client_account.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/models/client_server.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/models/dashboard_server.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/models/resource_usage.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/models/server_allocation.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/models/server_limit.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/models/server_stats.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+void main() {
+  testWidgets('login renders in light and dark themes', (tester) async {
+    final vault = CredentialVault.empty();
+    await tester.pumpWidget(_app(LoginScreen(), vault: vault));
+    expect(find.text('Iniciar sesion'), findsWidgets);
+    expect(find.text('Gestor de cuentas'), findsOneWidget);
+    expect(find.text('Cuentas guardadas'), findsNothing);
+
+    await tester.pumpWidget(
+      _app(LoginScreen(), vault: vault, themeMode: ThemeMode.dark),
+    );
+    expect(find.text('Pterodactyl'), findsOneWidget);
+  });
+
+  testWidgets('2FA uses six digit OTP before recovery token mode', (
+    tester,
+  ) async {
+    final auth = _FakeAuthSessionService();
+    await tester.pumpWidget(
+      _app(
+        const LoginScreen(
+          prefill: LoginPrefill(
+            baseUrl: 'https://panel.example.com',
+            username: 'rin@example.com',
+          ),
+        ),
+        vault: CredentialVault.empty(),
+        auth: auth,
+      ),
+    );
+
+    await tester.enterText(_editableTextByKey('login-password'), 'secret');
+    await tester.pump();
+    expect(_buttonWithLabel(tester, 'Iniciar sesion').onPressed, isNotNull);
+    await tester.tap(_buttonFinder('Iniciar sesion'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ShadInputOTP), findsOneWidget);
+    expect(find.byType(ShadInputOTPSlot), findsNWidgets(6));
+    expect(_verifyButton(tester).onPressed, isNull);
+
+    await tester.enterText(find.byType(EditableText).first, '12a345');
+    await tester.pump();
+    expect(_verifyButton(tester).onPressed, isNull);
+
+    await tester.enterText(find.byType(EditableText).first, '123456');
+    await tester.pump();
+    expect(_verifyButton(tester).onPressed, isNotNull);
+
+    await tester.tap(find.text('Usar recovery token'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ShadInputOTP), findsNothing);
+    expect(find.text('Recovery token'), findsOneWidget);
+  });
+
+  testWidgets('account manager shows saved accounts and active badge', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(const AccountManagerScreen(), vault: _vaultWithAccount()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Account manager'), findsOneWidget);
+    expect(find.text('Jhon Doe'), findsOneWidget);
+    expect(find.text('Activo'), findsOneWidget);
+    expect(find.text('Switch account'), findsOneWidget);
+  });
+
+  testWidgets('dashboard shell exposes notifications empty tab', (
+    tester,
+  ) async {
+    final active = _activeAccount();
+    await tester.pumpWidget(
+      _app(
+        const DashboardScreen(),
+        vault: _vaultWithAccount(),
+        active: active,
+        dashboard: _FakeDashboardService(
+          DashboardSnapshot(
+            activeAccount: active,
+            servers: <DashboardServer>[_dashboardServer()],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Server List'), findsOneWidget);
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Account'), findsOneWidget);
+
+    await tester.tap(find.text('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin notificaciones'), findsOneWidget);
+  });
+
+  testWidgets(
+    'dashboard unauthenticated session redirects to prefilled login',
+    (tester) async {
+      await tester.pumpWidget(
+        _routerApp(
+          initialLocation: '/dashboard',
+          vault: _vaultWithAccount(),
+          dashboard: _FakeDashboardService.error(
+            _unauthenticatedSessionError(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(
+        _inputText(tester, 'login-panel-url'),
+        'https://panel.example.com',
+      );
+      expect(_inputText(tester, 'login-username'), 'jhon@example.com');
+      expect(_inputText(tester, 'login-password'), isEmpty);
+      expect(find.text('No se pudo cargar el dashboard'), findsNothing);
+    },
+  );
+
+  testWidgets('update credentials reuses account profile for login', (
+    tester,
+  ) async {
+    final auth = _FakeAuthSessionService();
+    await tester.pumpWidget(
+      _routerApp(
+        initialLocation: '/accounts',
+        vault: _vaultWithAccount(),
+        auth: auth,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Opciones'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Actualizar credenciales'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(_inputText(tester, 'login-panel-url'), 'https://panel.example.com');
+    expect(_inputText(tester, 'login-username'), 'jhon@example.com');
+    expect(_inputText(tester, 'login-password'), isEmpty);
+
+    await tester.enterText(_editableTextByKey('login-password'), 'new-secret');
+    await tester.pump();
+    await tester.tap(_buttonFinder('Iniciar sesion'));
+    await tester.pumpAndSettle();
+
+    expect(auth.submittedBaseUrl, 'https://panel.example.com');
+    expect(auth.submittedUsername, 'jhon@example.com');
+    expect(auth.submittedPassword, 'new-secret');
+    expect(auth.submittedProfileId, 'account-1');
+  });
+
+  testWidgets('prefilled login still opens recaptcha challenge', (
+    tester,
+  ) async {
+    final auth = _FakeAuthSessionService(
+      loginOutcome: LoginNeedsRecaptcha(
+        baseUri: Uri.parse('https://panel.example.com'),
+        profileId: 'account-1',
+        siteKey: 'site-key',
+      ),
+    );
+    await tester.pumpWidget(
+      _app(
+        const LoginScreen(
+          prefill: LoginPrefill(
+            baseUrl: 'https://panel.example.com',
+            username: 'jhon@example.com',
+            profileId: 'account-1',
+          ),
+        ),
+        vault: _vaultWithAccount(),
+        auth: auth,
+      ),
+    );
+
+    await tester.enterText(_editableTextByKey('login-password'), 'new-secret');
+    await tester.pump();
+    await tester.tap(_buttonFinder('Iniciar sesion'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(auth.submittedProfileId, 'account-1');
+    expect(find.byType(RecaptchaChallengeScreen), findsOneWidget);
+  });
+}
+
+ShadButton _verifyButton(WidgetTester tester) {
+  return _buttonWithLabel(tester, 'Verificar 2FA');
+}
+
+ShadButton _buttonWithLabel(WidgetTester tester, String label) {
+  return tester.widget<ShadButton>(_buttonFinder(label));
+}
+
+Finder _buttonFinder(String label) {
+  return find.ancestor(of: find.text(label), matching: find.byType(ShadButton));
+}
+
+Finder _editableTextByKey(String key) {
+  return find.descendant(
+    of: find.byKey(Key(key)),
+    matching: find.byType(EditableText),
+  );
+}
+
+String _inputText(WidgetTester tester, String key) {
+  final editable = tester.widget<EditableText>(_editableTextByKey(key));
+  return editable.controller.text;
+}
+
+Widget _app(
+  Widget child, {
+  required CredentialVault vault,
+  ThemeMode themeMode = ThemeMode.light,
+  AuthSessionService? auth,
+  ActiveAccount? active,
+  DashboardService? dashboard,
+}) {
+  return ProviderScope(
+    overrides: [
+      credentialManagerProvider.overrideWithValue(
+        _FakeCredentialManager(vault),
+      ),
+      authSessionServiceProvider.overrideWithValue(
+        auth ?? _FakeAuthSessionService(),
+      ),
+      if (active != null)
+        activeAccountProvider.overrideWith((ref) async => active),
+      if (dashboard != null)
+        dashboardServiceProvider.overrideWithValue(dashboard),
+    ],
+    child: ShadApp(
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: themeMode,
+      home: child,
+    ),
+  );
+}
+
+Widget _routerApp({
+  required String initialLocation,
+  required CredentialVault vault,
+  ThemeMode themeMode = ThemeMode.light,
+  AuthSessionService? auth,
+  ActiveAccount? active,
+  DashboardService? dashboard,
+}) {
+  final router = GoRouter(
+    initialLocation: initialLocation,
+    routes: <RouteBase>[
+      GoRoute(
+        path: '/accounts',
+        builder: (context, state) => const AccountManagerScreen(),
+      ),
+      GoRoute(
+        path: '/dashboard',
+        builder: (context, state) => const DashboardScreen(),
+      ),
+      GoRoute(
+        path: '/login',
+        builder: (context, state) =>
+            LoginScreen(prefill: _loginPrefillFromState(state)),
+      ),
+    ],
+  );
+
+  return ProviderScope(
+    overrides: [
+      credentialManagerProvider.overrideWithValue(
+        _FakeCredentialManager(vault),
+      ),
+      authSessionServiceProvider.overrideWithValue(
+        auth ?? _FakeAuthSessionService(),
+      ),
+      if (active != null)
+        activeAccountProvider.overrideWith((ref) async => active),
+      if (dashboard != null)
+        dashboardServiceProvider.overrideWithValue(dashboard),
+    ],
+    child: ShadApp.router(
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: themeMode,
+      routerConfig: router,
+    ),
+  );
+}
+
+LoginPrefill _loginPrefillFromState(GoRouterState state) {
+  final extra = state.extra;
+  if (extra is LoginPrefill) return extra;
+  return LoginPrefill(
+    baseUrl: state.uri.queryParameters['panel'],
+    username: state.uri.queryParameters['user'],
+  );
+}
+
+CredentialVault _vaultWithAccount() {
+  final panel = PanelProfile(
+    id: 'panel-1',
+    baseUrl: 'https://panel.example.com',
+    displayName: 'panel.example.com',
+    createdAt: DateTime.utc(2026),
+    updatedAt: DateTime.utc(2026),
+  );
+  final account = AccountProfile(
+    id: 'account-1',
+    panelId: panel.id,
+    userId: 1,
+    username: 'jhon',
+    email: 'jhon@example.com',
+    displayName: 'Jhon Doe',
+    isAdmin: false,
+    createdAt: DateTime.utc(2026),
+    lastAuthenticatedAt: DateTime.utc(2026),
+  );
+
+  return CredentialVault(
+    panels: <PanelProfile>[panel],
+    accounts: <AccountProfile>[account],
+    activeAccountId: account.id,
+  );
+}
+
+ActiveAccount _activeAccount() {
+  final vault = _vaultWithAccount();
+  return vault.active!;
+}
+
+DashboardServer _dashboardServer() {
+  return DashboardServer(
+    server: const ClientServer(
+      identifier: 'server-1',
+      uuid: 'server-1-uuid',
+      name: 'Proxy 1',
+      node: 'node-a',
+      description: '',
+      status: 'running',
+      serverOwner: true,
+      isNodeUnderMaintenance: false,
+      isTransferring: false,
+      limits: ServerLimits(
+        memoryMb: 1024,
+        swapMb: 0,
+        diskMb: 2048,
+        ioWeight: 500,
+        cpuPercent: 100,
+        oomDisabled: false,
+      ),
+      allocations: <ServerAllocation>[],
+    ),
+    stats: const ServerStats(
+      currentState: 'running',
+      isSuspended: false,
+      resources: ResourceUsage(
+        memoryBytes: 256 * 1024 * 1024,
+        cpuAbsolute: 25,
+        diskBytes: 512 * 1024 * 1024,
+        networkRxBytes: 0,
+        networkTxBytes: 0,
+        uptime: 60000,
+      ),
+    ),
+  );
+}
+
+PterodactylApiException _unauthenticatedSessionError() {
+  return const PterodactylApiException(
+    message: 'Unauthenticated.',
+    statusCode: 401,
+    errors: <PterodactylApiError>[
+      PterodactylApiError(
+        code: 'AuthenticationException',
+        detail: 'Unauthenticated.',
+      ),
+    ],
+  );
+}
+
+class _FakeCredentialManager implements CredentialManager {
+  _FakeCredentialManager(this.vault);
+
+  CredentialVault vault;
+
+  @override
+  Future<ActiveAccount?> activeAccount() async => vault.active;
+
+  @override
+  Future<void> clearAll() async {}
+
+  @override
+  Future<CredentialVault> loadVault() async => vault;
+
+  @override
+  Future<void> removeAccount(String accountId) async {}
+
+  @override
+  Future<ActiveAccount> saveAuthenticatedAccount({
+    required Uri baseUri,
+    required ClientAccount account,
+  }) async {
+    return vault.active!;
+  }
+
+  @override
+  Future<void> setActiveAccount(String accountId) async {}
+}
+
+class _FakeAuthSessionService implements AuthSessionService {
+  _FakeAuthSessionService({this.loginOutcome});
+
+  final LoginOutcome? loginOutcome;
+  String? submittedBaseUrl;
+  String? submittedUsername;
+  String? submittedPassword;
+  String? submittedProfileId;
+  String? submittedOtp;
+  String? submittedRecoveryToken;
+
+  @override
+  Future<LoginOutcome> login({
+    required String baseUrl,
+    required String username,
+    required String password,
+    String? recaptcha,
+    String? profileId,
+  }) async {
+    submittedBaseUrl = baseUrl;
+    submittedUsername = username;
+    submittedPassword = password;
+    submittedProfileId = profileId;
+    final outcome = loginOutcome;
+    if (outcome != null) return outcome;
+
+    return LoginNeedsTwoFactor(
+      baseUri: Uri.parse('https://panel.example.com'),
+      profileId: 'panel-1',
+      confirmationToken: 'confirmation',
+    );
+  }
+
+  @override
+  Future<LoginOutcome> completeTwoFactor({
+    required Uri baseUri,
+    required String profileId,
+    required String confirmationToken,
+    String? csrfToken,
+    String? authenticationCode,
+    String? recoveryToken,
+  }) async {
+    submittedOtp = authenticationCode;
+    submittedRecoveryToken = recoveryToken;
+    throw const AppException('stop', layer: FailureLayer.validation);
+  }
+
+  @override
+  Future<void> clearAccountSession({
+    required AccountProfile account,
+    required PanelProfile panel,
+  }) async {}
+
+  @override
+  Future<void> forgetAccount({
+    required AccountProfile account,
+    required PanelProfile panel,
+  }) async {}
+
+  @override
+  Future<ClientAccount> getAccount(ActiveAccount active) {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> importCloudflareCookies({
+    required String profileId,
+    required Uri baseUri,
+  }) async {}
+
+  @override
+  Future<bool> isAuthenticated(ActiveAccount active) async => true;
+
+  @override
+  Future<void> logout(ActiveAccount active) async {}
+}
+
+class _FakeDashboardService implements DashboardService {
+  const _FakeDashboardService(this.snapshot) : error = null;
+  const _FakeDashboardService.error(this.error) : snapshot = null;
+
+  final DashboardSnapshot? snapshot;
+  final Object? error;
+
+  @override
+  Future<DashboardSnapshot> load(ActiveAccount activeAccount) async {
+    final error = this.error;
+    if (error != null) throw error;
+    return snapshot!;
+  }
+}
