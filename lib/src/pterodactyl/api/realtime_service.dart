@@ -20,12 +20,10 @@ class WingsEvent {
 
 class PterodactylRealtimeService {
   PterodactylRealtimeService({
-    required ClientApi clientApi,
-    required SecureCookieStore cookieStore,
-    required ActiveAccount activeAccount,
-  })  : _clientApi = clientApi,
-        _cookieStore = cookieStore,
-        _activeAccount = activeAccount;
+    required this._clientApi,
+    required this._cookieStore,
+    required this._activeAccount,
+  });
 
   final ClientApi _clientApi;
   final SecureCookieStore _cookieStore;

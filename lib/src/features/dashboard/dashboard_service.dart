@@ -1,15 +1,3 @@
-
-class DashboardServer {
-  const DashboardServer({
-    required this.server,
-    this.stats,
-    this.statsError,
-  });
-
-  final ClientServer server;
-  final ServerStats? stats;
-  final Object? statsError;
-}
 import 'package:pterodactyl_mobile/src/core/errors/app_exception.dart';
 import 'package:pterodactyl_mobile/src/core/http/panel_http_client.dart';
 import 'package:pterodactyl_mobile/src/core/http/secure_cookie_store.dart';
