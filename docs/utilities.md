@@ -38,7 +38,7 @@ Este documento lista funciones pequeñas y helpers que se reutilizan desde varia
 | Archivo | Funcion | Uso |
 | --- | --- | --- |
 | [`lib/src/core/utils/cpu_fraction.dart`](../lib/src/core/utils/cpu_fraction.dart) | `cpuFraction` | Fraccion 0..1 de uso CPU, considerando limite CPU si existe. |
-| [`lib/src/core/utils/memory_fraction.dart`](../lib/src/core/utils/memory_fraction.dart) | `memoryFraction` | Fraccion 0..1 de memoria usada contra limite en MB. |
+| [`lib/src/core/utils/memory_fraction.dart`](../lib/src/core/utils/memory_fraction.dart) | `memoryFraction`, `memoryUsageLabel` | Fraccion 0..1 de memoria usada contra limite en MB y etiqueta visible de RAM; si no hay limite muestra uso absoluto. |
 | [`lib/src/core/utils/disk_fraction.dart`](../lib/src/core/utils/disk_fraction.dart) | `diskFraction` | Fraccion 0..1 de disco usado contra limite en MB. |
 | [`lib/src/core/utils/dashboard_server_load.dart`](../lib/src/core/utils/dashboard_server_load.dart) | `dashboardServerLoad` | Carga combinada para ordenar/destacar servidores en dashboard. |
 

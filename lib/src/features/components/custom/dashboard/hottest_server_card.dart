@@ -104,7 +104,7 @@ class HottestServerCard extends StatelessWidget {
                           Expanded(
                             child: _MetricTile(
                               icon: Icons.developer_board_outlined,
-                              value: _percent(memoryFraction(server) * 100),
+                              value: memoryUsageLabel(server),
                               color: colors.success,
                             ),
                           ),

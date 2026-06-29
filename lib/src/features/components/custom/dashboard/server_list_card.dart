@@ -59,7 +59,7 @@ class ServerListCard extends StatelessWidget {
                       ),
                       _InlineMetric(
                         icon: Icons.developer_board_outlined,
-                        value: _percent(memoryFraction(server) * 100),
+                        value: memoryUsageLabel(server),
                       ),
                       _InlineMetric(
                         icon: Icons.storage_outlined,
