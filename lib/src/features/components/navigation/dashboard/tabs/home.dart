@@ -5,6 +5,7 @@ import 'package:pterodactyl_mobile/src/features/components/custom/dashboard/serv
 import 'package:pterodactyl_mobile/src/features/components/custom/dashboard/stats_card.dart';
 import 'package:pterodactyl_mobile/src/features/components/custom/empty_state.dart';
 import 'package:pterodactyl_mobile/src/features/components/navigation/section_title.dart';
+import 'package:pterodactyl_mobile/src/features/components/navigation/dashboard/tabs/dashboard_tab_title.dart';
 import 'package:pterodactyl_mobile/src/features/components/providers/app_surface.dart';
 import 'package:pterodactyl_mobile/src/features/dashboard/dashboard_service.dart';
 import 'package:pterodactyl_mobile/src/features/dashboard/presentation/dashboard_metrics.dart';
@@ -99,7 +100,6 @@ class HomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ShadTheme.of(context);
     final colors = ShadTheme.of(context).colorScheme;
     final hottestServer = overview.hottestServer;
     final account = snapshot.activeAccount.account;
@@ -112,12 +112,7 @@ class HomeTab extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(
-          'Hello $greetingName',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.h2.copyWith(color: colors.foreground),
-        ),
+        DashboardTabTitle('Hello $greetingName'),
         const SizedBox(height: 18),
         Row(
           children: <Widget>[
