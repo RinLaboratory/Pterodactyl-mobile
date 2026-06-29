@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pterodactyl_mobile/src/features/auth/presentation/cloudflare_access_screen.dart';
 import 'package:pterodactyl_mobile/src/features/components/navigation/dashboard/dashboard_error.dart';
 import 'package:pterodactyl_mobile/src/features/components/navigation/dashboard/dashboard_navigation.dart';
 import 'package:pterodactyl_mobile/src/features/components/navigation/dashboard/tabs/tab_view.dart';
@@ -12,8 +13,13 @@ import '../../../core/errors/app_exception.dart';
 import '../../auth/presentation/login_screen.dart';
 import '../dashboard_service.dart';
 
+typedef CloudflareAccessLauncher =
+    Future<bool> Function(BuildContext context, Uri baseUri);
+
 class DashboardScreen extends ConsumerStatefulWidget {
-  const DashboardScreen({super.key});
+  const DashboardScreen({this.cloudflareAccessLauncher, super.key});
+
+  final CloudflareAccessLauncher? cloudflareAccessLauncher;
 
   @override
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
@@ -22,6 +28,7 @@ class DashboardScreen extends ConsumerStatefulWidget {
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Future<DashboardSnapshot>? _snapshot;
   int _selectedTab = 0;
+  bool _cloudflareAccessInProgress = false;
 
   @override
   void initState() {
@@ -42,9 +49,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     });
   }
 
-  Future<DashboardSnapshot> _loadDashboard(ActiveAccount active) async {
+  Future<DashboardSnapshot> _loadDashboard(
+    ActiveAccount active, {
+    bool allowCloudflareRefresh = true,
+  }) async {
     try {
       return await ref.read(dashboardServiceProvider).load(active);
+    } on CloudflareAccessException catch (error) {
+      if (error.state == CloudflareAccessState.accessLoginRequired &&
+          allowCloudflareRefresh) {
+        final refreshed = await _refreshCloudflareAccess(active);
+        if (refreshed) {
+          return _loadDashboard(active, allowCloudflareRefresh: false);
+        }
+      }
+      rethrow;
     } on PterodactylApiException catch (error) {
       if (error.isUnauthenticatedSession) {
         _goToLoginFor(active);
@@ -90,7 +109,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         onSelectTab: (index) {
                           setState(() => _selectedTab = index);
                         },
-                        onReload: _reload,
                         onLogout: _logout,
                       ),
                     ),
@@ -122,6 +140,27 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     if (mounted) context.go('/login');
   }
 
+  Future<bool> _refreshCloudflareAccess(ActiveAccount active) async {
+    if (_cloudflareAccessInProgress || !mounted) return false;
+
+    _cloudflareAccessInProgress = true;
+    try {
+      final launcher = widget.cloudflareAccessLauncher ?? _openCloudflareAccess;
+      final completed = await launcher(context, active.baseUri);
+      if (!mounted || !completed) return false;
+
+      await ref
+          .read(authSessionServiceProvider)
+          .importCloudflareCookies(
+            profileId: active.profileId,
+            baseUri: active.baseUri,
+          );
+      return true;
+    } finally {
+      _cloudflareAccessInProgress = false;
+    }
+  }
+
   void _goToLoginFor(ActiveAccount active) {
     if (!mounted) return;
     context.go(
@@ -135,4 +174,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
     );
   }
+}
+
+Future<bool> _openCloudflareAccess(BuildContext context, Uri baseUri) async {
+  final completed = await Navigator.of(context).push<bool>(
+    MaterialPageRoute<bool>(
+      builder: (_) => CloudflareAccessScreen(baseUri: baseUri),
+    ),
+  );
+  return completed == true;
 }

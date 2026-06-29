@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:pterodactyl_mobile/src/core/theme/app_theme.dart';
-import 'package:pterodactyl_mobile/src/features/components/custom/dashboard/server_card.dart';
+import 'package:pterodactyl_mobile/src/features/components/custom/dashboard/hottest_server_card.dart';
+import 'package:pterodactyl_mobile/src/features/components/custom/dashboard/server_list_card.dart';
 import 'package:pterodactyl_mobile/src/features/components/custom/dashboard/stats_card.dart';
 import 'package:pterodactyl_mobile/src/features/components/custom/empty_state.dart';
-import 'package:pterodactyl_mobile/src/features/components/custom/status_badge.dart';
 import 'package:pterodactyl_mobile/src/features/components/navigation/section_title.dart';
+import 'package:pterodactyl_mobile/src/features/components/providers/app_surface.dart';
 import 'package:pterodactyl_mobile/src/features/dashboard/dashboard_service.dart';
 import 'package:pterodactyl_mobile/src/features/dashboard/presentation/dashboard_metrics.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -18,6 +19,68 @@ class _NoStatsPanel extends StatelessWidget {
       icon: Icons.speed_outlined,
       title: 'Sin estadisticas',
       message: 'No hay metricas cargadas para comparar servidores.',
+    );
+  }
+}
+
+class _LastIncidentTile extends StatelessWidget {
+  const _LastIncidentTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final colors = theme.colorScheme;
+    return AppSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'Last incident',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.small.copyWith(
+              color: colors.mutedForeground,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'No hay incidentes recientes.',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.muted.copyWith(
+              color: colors.foreground,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HighLoadLabel extends StatelessWidget {
+  const _HighLoadLabel();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final colors = theme.colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Icon(
+          Icons.local_fire_department_outlined,
+          size: 14,
+          color: colors.highLoad,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          'HIGH LOAD',
+          style: theme.textTheme.small.copyWith(
+            color: colors.highLoad,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -36,12 +99,26 @@ class HomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
     final colors = ShadTheme.of(context).colorScheme;
     final hottestServer = overview.hottestServer;
+    final account = snapshot.activeAccount.account;
+    final greetingName = _greetingName(
+      displayName: account.displayName,
+      username: account.username,
+      email: account.email,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        Text(
+          'Hello $greetingName',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.h2.copyWith(color: colors.foreground),
+        ),
+        const SizedBox(height: 18),
         Row(
           children: <Widget>[
             Expanded(
@@ -54,37 +131,22 @@ class HomeTab extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            Expanded(
-              child: StatTile(
-                title: 'Stats health',
-                value: overview.statsErrors == 0 ? 'Stable' : 'Partial',
-                subtitle: overview.statsErrors == 0
-                    ? 'all stats loaded'
-                    : '${overview.statsErrors} stats failed',
-                icon: Icons.monitor_heart_outlined,
-                color: overview.statsErrors == 0
-                    ? colors.success
-                    : colors.warning,
-              ),
-            ),
+            const Expanded(child: _LastIncidentTile()),
           ],
         ),
         const SizedBox(height: 14),
         SectionTitle(
           title: 'Hottest server',
-          trailing: overview.hasHighLoad
-              ? StatusBadge(
-                  label: 'High load',
-                  color: colors.highLoad,
-                  icon: Icons.local_fire_department_outlined,
-                )
-              : null,
+          trailing: overview.hasHighLoad ? const _HighLoadLabel() : null,
         ),
         const SizedBox(height: 8),
         if (hottestServer == null)
           const _NoStatsPanel()
         else
-          ServerCard(server: hottestServer, highlighted: overview.hasHighLoad),
+          HottestServerCard(
+            server: hottestServer,
+            highlighted: overview.hasHighLoad,
+          ),
         const SizedBox(height: 16),
         SectionTitle(
           title: 'Server list',
@@ -102,10 +164,24 @@ class HomeTab extends StatelessWidget {
           )
         else
           for (final server in snapshot.servers.take(4)) ...<Widget>[
-            ServerCard(server: server, compact: true),
+            ServerListCard(server: server),
             const SizedBox(height: 10),
           ],
       ],
     );
+  }
+
+  String _greetingName({
+    required String displayName,
+    required String username,
+    required String email,
+  }) {
+    final name = displayName.trim();
+    if (name.isNotEmpty) return name;
+    final user = username.trim();
+    if (user.isNotEmpty) return user;
+    final address = email.trim();
+    if (address.isNotEmpty) return address;
+    return 'there';
   }
 }

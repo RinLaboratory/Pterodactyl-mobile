@@ -1,4 +1,6 @@
-import 'package:pterodactyl_mobile/src/core/utils/dashboard_server_load.dart';
+import 'package:pterodactyl_mobile/src/core/utils/cpu_fraction.dart';
+import 'package:pterodactyl_mobile/src/core/utils/disk_fraction.dart';
+import 'package:pterodactyl_mobile/src/core/utils/memory_fraction.dart';
 import 'package:pterodactyl_mobile/src/core/utils/server_state.dart';
 import 'package:pterodactyl_mobile/src/pterodactyl/models/dashboard_server.dart';
 
@@ -25,6 +27,7 @@ class DashboardOverview {
 
 DashboardOverview buildDashboardOverview(List<DashboardServer> servers) {
   DashboardServer? hottestServer;
+  _HottestServerScore? hottestScore;
   var hottestLoad = 0.0;
   var onlineServers = 0;
   var statsErrors = 0;
@@ -34,10 +37,13 @@ DashboardOverview buildDashboardOverview(List<DashboardServer> servers) {
     if (server.statsError != null) statsErrors++;
 
     if (server.stats == null) continue;
-    final load = dashboardServerLoad(server);
-    if (hottestServer == null || load > hottestLoad) {
+    if (!isServerOnline(server)) continue;
+
+    final score = _HottestServerScore.fromServer(server);
+    if (hottestScore == null || score.isHotterThan(hottestScore)) {
       hottestServer = server;
-      hottestLoad = load;
+      hottestScore = score;
+      hottestLoad = score.load;
     }
   }
 
@@ -48,4 +54,40 @@ DashboardOverview buildDashboardOverview(List<DashboardServer> servers) {
     hottestServer: hottestServer,
     hottestLoad: hottestLoad,
   );
+}
+
+class _HottestServerScore {
+  const _HottestServerScore({
+    required this.cpu,
+    required this.disk,
+    required this.memory,
+  });
+
+  factory _HottestServerScore.fromServer(DashboardServer server) {
+    return _HottestServerScore(
+      cpu: cpuFraction(server),
+      disk: diskFraction(server),
+      memory: memoryFraction(server),
+    );
+  }
+
+  final double cpu;
+  final double disk;
+  final double memory;
+
+  double get load {
+    return <double>[cpu, disk, memory].reduce(
+      (value, element) => value > element ? value : element,
+    );
+  }
+
+  bool isHotterThan(_HottestServerScore other) {
+    final cpuComparison = cpu.compareTo(other.cpu);
+    if (cpuComparison != 0) return cpuComparison > 0;
+
+    final diskComparison = disk.compareTo(other.disk);
+    if (diskComparison != 0) return diskComparison > 0;
+
+    return memory.compareTo(other.memory) > 0;
+  }
 }
