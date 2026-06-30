@@ -48,9 +48,9 @@ class ConsoleLine {
   }) {
     final terminalText = normalizeTerminalText(raw);
     final segments = <ConsoleTextSegment>[];
-    final matches = _ansiPattern.allMatches(terminalText).toList(
-      growable: false,
-    );
+    final matches = _ansiPattern
+        .allMatches(terminalText)
+        .toList(growable: false);
     var cursor = 0;
     AnsiConsoleColor? currentColor;
 
@@ -146,10 +146,8 @@ class ConsoleLine {
   static String _repairMojibake(String text) {
     final withCommonPunctuation = _commonMojibakeReplacements.entries.fold(
       text,
-      (value, replacement) => value.replaceAll(
-        replacement.key,
-        replacement.value,
-      ),
+      (value, replacement) =>
+          value.replaceAll(replacement.key, replacement.value),
     );
 
     return withCommonPunctuation.replaceAllMapped(_mojibakeTokenPattern, (
@@ -268,9 +266,8 @@ class ConsoleLine {
         continue;
       }
       if (codeUnit >= 0x0020) {
-        final nextIndex = index + (codeUnit >= 0xd800 && codeUnit <= 0xdbff
-            ? 2
-            : 1);
+        final nextIndex =
+            index + (codeUnit >= 0xd800 && codeUnit <= 0xdbff ? 2 : 1);
         writeText(text.substring(index, nextIndex));
         index = nextIndex;
         continue;
