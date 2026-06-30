@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -134,6 +136,151 @@ void main() {
     await tester.tap(find.text('Notifications'));
     await tester.pumpAndSettle();
     expect(find.text('Sin notificaciones'), findsOneWidget);
+  });
+
+  testWidgets('dashboard polls stats on home and updates snapshot', (
+    tester,
+  ) async {
+    final active = _activeAccount();
+    final dashboard = _FakeDashboardService(
+      DashboardSnapshot(
+        activeAccount: active,
+        servers: <DashboardServer>[_dashboardServer()],
+      ),
+      refreshResults: <Object>[
+        DashboardSnapshot(
+          activeAccount: active,
+          servers: <DashboardServer>[_dashboardServer(cpuAbsolute: 75)],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      _app(
+        const DashboardScreen(),
+        vault: _vaultWithAccount(),
+        active: active,
+        dashboard: dashboard,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(dashboard.refreshStatsCount, 0);
+    expect(find.text('25%'), findsWidgets);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+
+    expect(dashboard.refreshStatsCount, 1);
+    expect(find.text('75%'), findsWidgets);
+  });
+
+  testWidgets('dashboard polls stats on server list tab', (tester) async {
+    final active = _activeAccount();
+    final dashboard = _FakeDashboardService(
+      DashboardSnapshot(
+        activeAccount: active,
+        servers: <DashboardServer>[_dashboardServer()],
+      ),
+      refreshResults: <Object>[
+        DashboardSnapshot(
+          activeAccount: active,
+          servers: <DashboardServer>[_dashboardServer(cpuAbsolute: 60)],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      _app(
+        const DashboardScreen(),
+        vault: _vaultWithAccount(),
+        active: active,
+        dashboard: dashboard,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Server List'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+
+    expect(dashboard.refreshStatsCount, 1);
+    expect(find.text('60%'), findsOneWidget);
+  });
+
+  testWidgets('dashboard pauses stats polling on notifications tab', (
+    tester,
+  ) async {
+    final active = _activeAccount();
+    final dashboard = _FakeDashboardService(
+      DashboardSnapshot(
+        activeAccount: active,
+        servers: <DashboardServer>[_dashboardServer()],
+      ),
+    );
+
+    await tester.pumpWidget(
+      _app(
+        const DashboardScreen(),
+        vault: _vaultWithAccount(),
+        active: active,
+        dashboard: dashboard,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Notifications'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 15));
+    await tester.pump();
+
+    expect(dashboard.refreshStatsCount, 0);
+  });
+
+  testWidgets('dashboard skips overlapping stats refreshes', (tester) async {
+    final active = _activeAccount();
+    final refreshCompleter = Completer<DashboardSnapshot>();
+    final dashboard = _FakeDashboardService(
+      DashboardSnapshot(
+        activeAccount: active,
+        servers: <DashboardServer>[_dashboardServer()],
+      ),
+      refreshCompleter: refreshCompleter,
+    );
+
+    await tester.pumpWidget(
+      _app(
+        const DashboardScreen(),
+        vault: _vaultWithAccount(),
+        active: active,
+        dashboard: dashboard,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+
+    expect(dashboard.refreshStatsCount, 1);
+    expect(dashboard.refreshStatsInFlight, 1);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+
+    expect(dashboard.refreshStatsCount, 1);
+    expect(dashboard.maxConcurrentRefreshStats, 1);
+
+    refreshCompleter.complete(
+      DashboardSnapshot(
+        activeAccount: active,
+        servers: <DashboardServer>[_dashboardServer(cpuAbsolute: 40)],
+      ),
+    );
+    await tester.pump();
+
+    expect(dashboard.refreshStatsInFlight, 0);
+    expect(find.text('40%'), findsWidgets);
   });
 
   testWidgets('dashboard server cards navigate to server view', (tester) async {
@@ -618,7 +765,12 @@ ActiveAccount _activeAccount() {
   return vault.active!;
 }
 
-DashboardServer _dashboardServer() {
+DashboardServer _dashboardServer({
+  double cpuAbsolute = 25,
+  int memoryBytes = 256 * 1024 * 1024,
+  int diskBytes = 512 * 1024 * 1024,
+  int uptime = 60000,
+}) {
   return DashboardServer(
     server: const ClientServer(
       identifier: 'server-1',
@@ -640,16 +792,16 @@ DashboardServer _dashboardServer() {
       ),
       allocations: <ServerAllocation>[],
     ),
-    stats: const ServerStats(
+    stats: ServerStats(
       currentState: 'running',
       isSuspended: false,
       resources: ResourceUsage(
-        memoryBytes: 256 * 1024 * 1024,
-        cpuAbsolute: 25,
-        diskBytes: 512 * 1024 * 1024,
+        memoryBytes: memoryBytes,
+        cpuAbsolute: cpuAbsolute,
+        diskBytes: diskBytes,
         networkRxBytes: 0,
         networkTxBytes: 0,
-        uptime: 60000,
+        uptime: uptime,
       ),
     ),
   );
@@ -789,14 +941,32 @@ class _FakeAuthSessionService implements AuthSessionService {
 }
 
 class _FakeDashboardService implements DashboardService {
-  _FakeDashboardService(this.snapshot) : error = null, results = null;
-  _FakeDashboardService.error(this.error) : snapshot = null, results = null;
-  _FakeDashboardService.sequence(this.results) : snapshot = null, error = null;
+  _FakeDashboardService(
+    this.snapshot, {
+    this.refreshResults,
+    this.refreshCompleter,
+  }) : error = null,
+       results = null;
+  _FakeDashboardService.error(this.error)
+    : refreshResults = null,
+      refreshCompleter = null,
+      snapshot = null,
+      results = null;
+  _FakeDashboardService.sequence(this.results)
+    : refreshResults = null,
+      refreshCompleter = null,
+      snapshot = null,
+      error = null;
 
   final DashboardSnapshot? snapshot;
   final Object? error;
   final List<Object>? results;
+  final List<Object>? refreshResults;
+  final Completer<DashboardSnapshot>? refreshCompleter;
   int loadCount = 0;
+  int refreshStatsCount = 0;
+  int refreshStatsInFlight = 0;
+  int maxConcurrentRefreshStats = 0;
 
   @override
   Future<DashboardSnapshot> load(ActiveAccount activeAccount) async {
@@ -813,6 +983,33 @@ class _FakeDashboardService implements DashboardService {
     final error = this.error;
     if (error != null) throw error;
     return snapshot!;
+  }
+
+  @override
+  Future<DashboardSnapshot> refreshStats(DashboardSnapshot current) async {
+    refreshStatsCount++;
+    refreshStatsInFlight++;
+    if (refreshStatsInFlight > maxConcurrentRefreshStats) {
+      maxConcurrentRefreshStats = refreshStatsInFlight;
+    }
+
+    try {
+      final completer = refreshCompleter;
+      if (completer != null) return await completer.future;
+
+      final results = refreshResults;
+      if (results != null) {
+        final index = refreshStatsCount - 1;
+        final result =
+            results[index < results.length ? index : results.length - 1];
+        if (result is DashboardSnapshot) return result;
+        throw result;
+      }
+
+      return snapshot ?? current;
+    } finally {
+      refreshStatsInFlight--;
+    }
   }
 }
 

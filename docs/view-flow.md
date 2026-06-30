@@ -70,6 +70,9 @@ flowchart TD
   Stats --> Snapshot["DashboardSnapshot"]
   Snapshot --> Metrics["DashboardOverview.fromSnapshot"]
   Metrics --> Tabs["DashboardTabView"]
+  Snapshot --> Poller["Timer 5s\nsolo Home y Server List"]
+  Poller --> RefreshStats["DashboardService.refreshStats\ngetServerResources por servidor"]
+  RefreshStats --> Snapshot
 
   Tabs --> Tab0["HomeTab\nselectedTab 0"]
   Tabs --> Tab1["ServerListTab\nselectedTab 1"]
@@ -78,7 +81,7 @@ flowchart TD
 
   Tab0 --> ShowAll["onShowAllServers"]
   ShowAll --> Tab1
-  Tabs --> Reload["onReload"]
+  Tabs --> Reload["pull-to-refresh"]
   Reload --> Load
   Tabs --> Logout["onLogout"]
   Logout --> AuthLogout["AuthSessionService.logout"]
