@@ -13,7 +13,10 @@ void main() {
     });
 
     test('detects Unauthenticated 401 responses', () {
-      final error = _exception(code: 'Unauthenticated', detail: 'Unauthenticated');
+      final error = _exception(
+        code: 'Unauthenticated',
+        detail: 'Unauthenticated',
+      );
 
       expect(error.isUnauthenticatedSession, isTrue);
     });
@@ -22,8 +25,10 @@ void main() {
       expect(_exception(statusCode: 403).isUnauthenticatedSession, isFalse);
       expect(_exception(statusCode: 500).isUnauthenticatedSession, isFalse);
       expect(
-        _exception(code: 'ValidationException', detail: 'The password is invalid.')
-            .isUnauthenticatedSession,
+        _exception(
+          code: 'ValidationException',
+          detail: 'The password is invalid.',
+        ).isUnauthenticatedSession,
         isFalse,
       );
     });

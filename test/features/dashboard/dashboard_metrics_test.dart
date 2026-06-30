@@ -118,9 +118,7 @@ void main() {
 
       expect(overview.hottestServer, runningCool);
 
-      final offlineOnly = buildDashboardOverview(<DashboardServer>[
-        offlineHot,
-      ]);
+      final offlineOnly = buildDashboardOverview(<DashboardServer>[offlineHot]);
 
       expect(offlineOnly.hottestServer, isNull);
       expect(offlineOnly.hottestLoad, 0);

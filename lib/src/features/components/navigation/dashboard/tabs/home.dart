@@ -48,9 +48,7 @@ class _LastIncidentTile extends StatelessWidget {
             'No hay incidentes recientes.',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.muted.copyWith(
-              color: colors.foreground,
-            ),
+            style: theme.textTheme.muted.copyWith(color: colors.foreground),
           ),
         ],
       ),

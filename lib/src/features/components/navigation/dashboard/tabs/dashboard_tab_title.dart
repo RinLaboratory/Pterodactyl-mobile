@@ -13,9 +13,7 @@ class DashboardTabTitle extends StatelessWidget {
       title,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.h2.copyWith(
-        color: theme.colorScheme.foreground,
-      ),
+      style: theme.textTheme.h2.copyWith(color: theme.colorScheme.foreground),
     );
   }
 }

@@ -76,9 +76,11 @@ class _HottestServerScore {
   final double memory;
 
   double get load {
-    return <double>[cpu, disk, memory].reduce(
-      (value, element) => value > element ? value : element,
-    );
+    return <double>[
+      cpu,
+      disk,
+      memory,
+    ].reduce((value, element) => value > element ? value : element);
   }
 
   bool isHotterThan(_HottestServerScore other) {

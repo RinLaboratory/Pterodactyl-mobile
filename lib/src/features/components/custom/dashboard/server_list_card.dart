@@ -32,9 +32,7 @@ class ServerListCard extends StatelessWidget {
                   server.server.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.h4.copyWith(
-                    color: colors.foreground,
-                  ),
+                  style: theme.textTheme.h4.copyWith(color: colors.foreground),
                 ),
                 const SizedBox(height: 6),
                 if (stats == null)
@@ -107,9 +105,7 @@ class _InlineMetric extends StatelessWidget {
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.small.copyWith(
-            color: colors.mutedForeground,
-          ),
+          style: theme.textTheme.small.copyWith(color: colors.mutedForeground),
         ),
       ],
     );

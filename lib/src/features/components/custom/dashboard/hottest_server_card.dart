@@ -27,16 +27,13 @@ class HottestServerCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: colors.card,
-        border: Border.all(
-          color: highlighted ? colors.warning : colors.border,
-        ),
+        border: Border.all(color: highlighted ? colors.warning : colors.border),
         borderRadius: BorderRadius.circular(8),
       ),
       child: IntrinsicHeight(
         child: Row(
           children: <Widget>[
-            if (highlighted)
-              Container(width: 3, color: colors.warning),
+            if (highlighted) Container(width: 3, color: colors.warning),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -152,9 +149,7 @@ class _UptimeLabel extends StatelessWidget {
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.small.copyWith(
-            color: colors.mutedForeground,
-          ),
+          style: theme.textTheme.small.copyWith(color: colors.mutedForeground),
         ),
       ],
     );
