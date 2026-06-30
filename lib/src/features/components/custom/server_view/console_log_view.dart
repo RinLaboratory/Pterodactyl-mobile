@@ -39,7 +39,7 @@ class _ConsoleLogViewState extends State<ConsoleLogView> {
     searchHitBackgroundCurrent: Color(0xFFB26818),
     searchHitForeground: Colors.white,
   );
-  static const _terminalStyle = TerminalStyle(fontSize: 12, height: 1.25);
+  static const _terminalStyle = TerminalStyle(fontSize: 9, height: 1.25);
 
   final _controller = ScrollController();
   late Terminal _terminal;

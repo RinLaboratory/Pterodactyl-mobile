@@ -23,11 +23,7 @@ class ServerViewShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: <Widget>[
-        _ServerViewHeader(
-          serverName: serverName,
-          sectionName: selectedTab.sectionTitle,
-          onBack: onBack,
-        ),
+        _ServerViewHeader(serverName: serverName, onBack: onBack),
         Expanded(child: child),
         ServerViewNavigation(
           selectedTab: selectedTab,
@@ -39,14 +35,9 @@ class ServerViewShell extends StatelessWidget {
 }
 
 class _ServerViewHeader extends StatelessWidget {
-  const _ServerViewHeader({
-    required this.serverName,
-    required this.sectionName,
-    required this.onBack,
-  });
+  const _ServerViewHeader({required this.serverName, required this.onBack});
 
   final String serverName;
-  final String sectionName;
   final VoidCallback onBack;
 
   @override
@@ -54,10 +45,7 @@ class _ServerViewHeader extends StatelessWidget {
     final theme = ShadTheme.of(context);
     final colors = theme.colorScheme;
     return Container(
-      decoration: BoxDecoration(
-        color: colors.card,
-        border: Border(bottom: BorderSide(color: colors.border)),
-      ),
+      decoration: BoxDecoration(color: colors.card),
       padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
       child: Row(
         children: <Widget>[
@@ -79,15 +67,6 @@ class _ServerViewHeader extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.h4.copyWith(color: colors.foreground),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  sectionName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.small.copyWith(
-                    color: colors.mutedForeground,
-                  ),
                 ),
               ],
             ),

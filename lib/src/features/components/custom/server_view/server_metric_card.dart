@@ -55,10 +55,20 @@ class ServerMetricGrid extends StatelessWidget {
           title: 'Network',
           value: resources == null
               ? '--'
-              : 'In: ${formatBytes(resources.networkRxBytes)}',
+              : formatBytes(resources.networkRxBytes),
+          valueIcon: Icon(
+            Icons.arrow_circle_down_rounded,
+            size: 12,
+            color: ShadTheme.of(context).colorScheme.warning,
+          ),
           subtitle: resources == null
               ? ''
-              : 'Out: ${formatBytes(resources.networkTxBytes)}',
+              : formatBytes(resources.networkTxBytes),
+          subtitleIcon: Icon(
+            Icons.arrow_circle_up,
+            size: 12,
+            color: ShadTheme.of(context).colorScheme.primary,
+          ),
           color: ShadTheme.of(context).colorScheme.mutedForeground,
         ),
       ],
@@ -72,14 +82,18 @@ class ServerMetricCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.value,
+    this.valueIcon,
     required this.subtitle,
+    this.subtitleIcon,
     required this.color,
   });
 
   final IconData icon;
   final String title;
   final String value;
+  final Widget? valueIcon;
   final String subtitle;
+  final Widget? subtitleIcon;
   final Color color;
 
   @override
@@ -96,45 +110,63 @@ class ServerMetricCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: .16),
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Icon(icon, size: 18, color: color),
-          ),
-          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.small.copyWith(
-                    color: colors.mutedForeground,
-                    fontWeight: FontWeight.w700,
-                  ),
+                Row(
+                  children: [
+                    Icon(icon, size: 18, color: color),
+                    const SizedBox(width: 5),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.small.copyWith(
+                        color: colors.mutedForeground,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.h4.copyWith(color: colors.foreground),
+                Row(
+                  children: [
+                    Visibility(
+                      visible: valueIcon != null,
+                      child: Row(
+                        children: [?valueIcon, const SizedBox(width: 4)],
+                      ),
+                    ),
+                    Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.h4.copyWith(
+                        color: colors.foreground,
+                      ),
+                    ),
+                  ],
                 ),
                 if (subtitle.isNotEmpty)
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.small.copyWith(
-                      color: colors.mutedForeground,
-                    ),
+                  Row(
+                    children: [
+                      Visibility(
+                        visible: subtitleIcon != null,
+                        child: Row(
+                          children: [?subtitleIcon, const SizedBox(width: 4)],
+                        ),
+                      ),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.small.copyWith(
+                          color: colors.mutedForeground,
+                        ),
+                      ),
+                    ],
                   ),
               ],
             ),
