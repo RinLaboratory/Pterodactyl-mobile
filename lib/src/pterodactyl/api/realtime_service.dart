@@ -19,11 +19,19 @@ class WingsEvent {
 }
 
 class PterodactylRealtimeService {
-  PterodactylRealtimeService({
-    required this._clientApi,
-    required this._cookieStore,
-    required this._activeAccount,
-  });
+  factory PterodactylRealtimeService({
+    required ClientApi clientApi,
+    required SecureCookieStore cookieStore,
+    required ActiveAccount activeAccount,
+  }) {
+    return PterodactylRealtimeService._(clientApi, cookieStore, activeAccount);
+  }
+
+  PterodactylRealtimeService._(
+    this._clientApi,
+    this._cookieStore,
+    this._activeAccount,
+  );
 
   final ClientApi _clientApi;
   final SecureCookieStore _cookieStore;
@@ -52,6 +60,11 @@ class PterodactylRealtimeService {
     await channel?.sink.close(code, reason);
   }
 
+  Future<void> dispose() async {
+    await disconnect();
+    await _events.close();
+  }
+
   void send(String event, [Object? payload]) {
     final channel = _channel;
     if (channel == null) {
@@ -73,13 +86,16 @@ class PterodactylRealtimeService {
   }
 
   Future<void> _open(WebsocketCredentials credentials) async {
-    final socketUri = Uri.parse(credentials.socket);
+    final socketUri = _websocketUri(credentials.socket);
     final cookieHeader = await _cookieStore.headerFor(
       profileId: _activeAccount.profileId,
-      uri: socketUri,
+      uri: _cookieUriFor(socketUri),
     );
 
-    final headers = <String, dynamic>{'Cookie': ?cookieHeader};
+    final headers = <String, dynamic>{
+      'Origin': _activeAccount.baseUri.origin,
+      'Cookie': ?cookieHeader,
+    };
 
     final channel = IOWebSocketChannel.connect(socketUri, headers: headers);
     _channel = channel;
@@ -94,6 +110,23 @@ class PterodactylRealtimeService {
         _events.add(const WingsEvent(event: 'SOCKET_CLOSE', args: <Object?>[]));
       },
     );
+  }
+
+  Uri _websocketUri(String socket) {
+    final uri = Uri.parse(socket).removeFragment();
+    return switch (uri.scheme.toLowerCase()) {
+      'http' => uri.replace(scheme: 'ws'),
+      'https' => uri.replace(scheme: 'wss'),
+      _ => uri,
+    };
+  }
+
+  Uri _cookieUriFor(Uri socketUri) {
+    return switch (socketUri.scheme.toLowerCase()) {
+      'ws' => socketUri.replace(scheme: 'http'),
+      'wss' => socketUri.replace(scheme: 'https'),
+      _ => socketUri,
+    };
   }
 
   Future<void> _handleMessage(Object? raw) async {
