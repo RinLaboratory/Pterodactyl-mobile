@@ -3,64 +3,67 @@ import 'package:pterodactyl_mobile/src/core/http/secure_cookie_store.dart';
 import 'package:pterodactyl_mobile/src/core/storage/secure_json_store.dart';
 
 void main() {
-  test('upsert replaces Cloudflare token cookie for the same profile', () async {
-    final store = _MemorySecureJsonStore();
-    final cookieStore = SecureCookieStore(store);
-    final uri = Uri.parse('https://panel.example.com');
+  test(
+    'upsert replaces Cloudflare token cookie for the same profile',
+    () async {
+      final store = _MemorySecureJsonStore();
+      final cookieStore = SecureCookieStore(store);
+      final uri = Uri.parse('https://panel.example.com');
 
-    await cookieStore.upsert(
-      profileId: 'account-1',
-      cookies: const <StoredCookie>[
-        StoredCookie(
-          name: 'CF_Authorization',
-          value: 'old-token',
-          domain: 'panel.example.com',
-          path: '/',
-          secure: true,
-          httpOnly: true,
-        ),
-        StoredCookie(
-          name: 'pterodactyl_session',
-          value: 'panel-session',
-          domain: 'panel.example.com',
-          path: '/',
-          secure: true,
-          httpOnly: true,
-        ),
-      ],
-    );
+      await cookieStore.upsert(
+        profileId: 'account-1',
+        cookies: const <StoredCookie>[
+          StoredCookie(
+            name: 'CF_Authorization',
+            value: 'old-token',
+            domain: 'panel.example.com',
+            path: '/',
+            secure: true,
+            httpOnly: true,
+          ),
+          StoredCookie(
+            name: 'pterodactyl_session',
+            value: 'panel-session',
+            domain: 'panel.example.com',
+            path: '/',
+            secure: true,
+            httpOnly: true,
+          ),
+        ],
+      );
 
-    await cookieStore.upsert(
-      profileId: 'account-1',
-      cookies: const <StoredCookie>[
-        StoredCookie(
-          name: 'CF_Authorization',
-          value: 'new-token',
-          domain: 'panel.example.com',
-          path: '/',
-          secure: true,
-          httpOnly: true,
-        ),
-      ],
-    );
+      await cookieStore.upsert(
+        profileId: 'account-1',
+        cookies: const <StoredCookie>[
+          StoredCookie(
+            name: 'CF_Authorization',
+            value: 'new-token',
+            domain: 'panel.example.com',
+            path: '/',
+            secure: true,
+            httpOnly: true,
+          ),
+        ],
+      );
 
-    final cookies = await cookieStore.loadForRequest(
-      profileId: 'account-1',
-      uri: uri,
-    );
-    final header = await cookieStore.headerFor(
-      profileId: 'account-1',
-      uri: uri,
-    );
+      final cookies = await cookieStore.loadForRequest(
+        profileId: 'account-1',
+        uri: uri,
+      );
+      final header = await cookieStore.headerFor(
+        profileId: 'account-1',
+        uri: uri,
+      );
 
-    expect(
-      cookies.where((cookie) => cookie.name == 'CF_Authorization'),
-      hasLength(1),
-    );
-    expect(header, contains('CF_Authorization=new-token'));
-    expect(header, isNot(contains('CF_Authorization=old-token')));
-    expect(header, contains('pterodactyl_session=panel-session'));
-  });
+      expect(
+        cookies.where((cookie) => cookie.name == 'CF_Authorization'),
+        hasLength(1),
+      );
+      expect(header, contains('CF_Authorization=new-token'));
+      expect(header, isNot(contains('CF_Authorization=old-token')));
+      expect(header, contains('pterodactyl_session=panel-session'));
+    },
+  );
 }
 
 class _MemorySecureJsonStore implements SecureJsonStore {

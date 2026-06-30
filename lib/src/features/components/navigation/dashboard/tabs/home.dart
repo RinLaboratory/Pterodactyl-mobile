@@ -9,6 +9,7 @@ import 'package:pterodactyl_mobile/src/features/components/navigation/dashboard/
 import 'package:pterodactyl_mobile/src/features/components/providers/app_surface.dart';
 import 'package:pterodactyl_mobile/src/features/dashboard/dashboard_service.dart';
 import 'package:pterodactyl_mobile/src/features/dashboard/presentation/dashboard_metrics.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/models/dashboard_server.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 class _NoStatsPanel extends StatelessWidget {
@@ -90,11 +91,13 @@ class HomeTab extends StatelessWidget {
     required this.snapshot,
     required this.overview,
     required this.onShowAllServers,
+    required this.onOpenServer,
   });
 
   final DashboardSnapshot snapshot;
   final DashboardOverview overview;
   final VoidCallback onShowAllServers;
+  final ValueChanged<DashboardServer> onOpenServer;
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +142,7 @@ class HomeTab extends StatelessWidget {
           HottestServerCard(
             server: hottestServer,
             highlighted: overview.hasHighLoad,
+            onTap: () => onOpenServer(hottestServer),
           ),
         const SizedBox(height: 16),
         SectionTitle(
@@ -157,7 +161,7 @@ class HomeTab extends StatelessWidget {
           )
         else
           for (final server in snapshot.servers.take(5)) ...<Widget>[
-            ServerListCard(server: server),
+            ServerListCard(server: server, onTap: () => onOpenServer(server)),
             const SizedBox(height: 10),
           ],
       ],

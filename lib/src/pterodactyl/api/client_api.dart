@@ -2,6 +2,7 @@ import '../../core/http/panel_http_client.dart';
 import '../models/client_server.dart';
 import '../models/client_account.dart';
 import '../models/json_types.dart';
+import '../models/server_file_object.dart';
 import '../models/websocket_credentials.dart';
 import '../models/server_stats.dart';
 
@@ -236,11 +237,15 @@ class ClientApi {
     );
   }
 
-  Future<JsonMap> listFiles(String server, {required String directory}) {
-    return _json(
+  Future<List<ServerFileObject>> listFiles(
+    String server, {
+    required String directory,
+  }) {
+    return _client.request<List<ServerFileObject>>(
       method: 'GET',
       path: '/api/client/servers/$server/files/list',
       query: <String, Object?>{'directory': directory},
+      parse: (data, _) => fractalList(data, ServerFileObject.fromJson),
     );
   }
 
@@ -254,11 +259,20 @@ class ClientApi {
     );
   }
 
-  Future<JsonMap> getFileDownloadUrl(String server, {required String file}) {
-    return _json(
+  Future<Uri> getFileDownloadUrl(String server, {required String file}) {
+    return _client.request<Uri>(
       method: 'GET',
       path: '/api/client/servers/$server/files/download',
       query: <String, Object?>{'file': file},
+      parse: (data, _) => _signedUrl(data),
+    );
+  }
+
+  Future<Uri> getFileUploadUrl(String server) {
+    return _client.request<Uri>(
+      method: 'GET',
+      path: '/api/client/servers/$server/files/upload',
+      parse: (data, _) => _signedUrl(data),
     );
   }
 
@@ -297,15 +311,16 @@ class ClientApi {
     );
   }
 
-  Future<JsonMap> compressFiles(
+  Future<ServerFileObject> compressFiles(
     String server, {
     required String root,
     required List<String> files,
   }) {
-    return _json(
+    return _client.request<ServerFileObject>(
       method: 'POST',
       path: '/api/client/servers/$server/files/compress',
       body: <String, Object?>{'root': root, 'files': files},
+      parse: (data, _) => ServerFileObject.fromJson(fractalAttributes(data)),
     );
   }
 
@@ -484,6 +499,11 @@ class ClientApi {
       method: 'DELETE',
       path: '/api/client/servers/$server/network/allocations/$allocation',
     );
+  }
+
+  Uri _signedUrl(Object? data) {
+    final attributes = fractalAttributes(data);
+    return Uri.parse(attributes['url']?.toString() ?? '');
   }
 
   Future<JsonMap> _json({

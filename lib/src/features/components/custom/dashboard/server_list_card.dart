@@ -9,9 +9,10 @@ import 'package:pterodactyl_mobile/src/pterodactyl/models/dashboard_server.dart'
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 class ServerListCard extends StatelessWidget {
-  const ServerListCard({super.key, required this.server});
+  const ServerListCard({super.key, required this.server, this.onTap});
 
   final DashboardServer server;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +22,7 @@ class ServerListCard extends StatelessWidget {
     final statusColor = stateColor(context, serverState(server));
 
     return AppSurface(
+      onTap: onTap,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: Row(
         children: <Widget>[

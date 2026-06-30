@@ -7,6 +7,7 @@ import 'package:pterodactyl_mobile/src/features/auth/services/cloudflare_access_
 import 'package:pterodactyl_mobile/src/features/credentials/credential_manager.dart';
 import 'package:pterodactyl_mobile/src/features/credentials/models/active_account.dart';
 import 'package:pterodactyl_mobile/src/features/dashboard/dashboard_service.dart';
+import 'package:pterodactyl_mobile/src/features/server_view/server_view_service.dart';
 
 final secureStorageProvider = Provider<FlutterSecureStorage>((ref) {
   return const FlutterSecureStorage();
@@ -42,6 +43,10 @@ final authSessionServiceProvider = Provider<AuthSessionService>((ref) {
 
 final dashboardServiceProvider = Provider<DashboardService>((ref) {
   return DashboardService(ref.watch(secureCookieStoreProvider));
+});
+
+final serverViewServiceProvider = Provider<ServerViewService>((ref) {
+  return ServerViewService(ref.watch(secureCookieStoreProvider));
 });
 
 final activeAccountProvider = FutureProvider<ActiveAccount?>((ref) {

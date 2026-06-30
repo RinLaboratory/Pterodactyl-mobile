@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:pterodactyl_mobile/src/features/auth/presentation/login_screen.dart';
 import 'package:pterodactyl_mobile/src/features/components/custom/account_manager/screen.dart';
 import 'package:pterodactyl_mobile/src/features/dashboard/presentation/dashboard_screen.dart';
+import 'package:pterodactyl_mobile/src/features/server_view/presentation/server_view_screen.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/models/dashboard_server.dart';
 
 import 'session_gate_screen.dart';
 
@@ -34,6 +36,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/dashboard',
         builder: (context, state) => const DashboardScreen(),
+      ),
+      GoRoute(
+        path: '/servers/:serverId',
+        builder: (context, state) {
+          final extra = state.extra;
+          return ServerViewScreen(
+            serverId: state.pathParameters['serverId'] ?? '',
+            initialServer: extra is DashboardServer ? extra : null,
+          );
+        },
       ),
     ],
   );

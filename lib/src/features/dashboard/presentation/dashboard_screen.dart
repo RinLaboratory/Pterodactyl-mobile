@@ -6,6 +6,7 @@ import 'package:pterodactyl_mobile/src/features/components/navigation/dashboard/
 import 'package:pterodactyl_mobile/src/features/components/navigation/dashboard/dashboard_navigation.dart';
 import 'package:pterodactyl_mobile/src/features/components/navigation/dashboard/tabs/tab_view.dart';
 import 'package:pterodactyl_mobile/src/features/credentials/models/active_account.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/models/dashboard_server.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../core/di/providers.dart';
@@ -109,6 +110,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         onSelectTab: (index) {
                           setState(() => _selectedTab = index);
                         },
+                        onOpenServer: _openServer,
                         onLogout: _logout,
                       ),
                     ),
@@ -138,6 +140,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     await ref.read(authSessionServiceProvider).logout(active);
     ref.invalidate(activeAccountProvider);
     if (mounted) context.go('/login');
+  }
+
+  void _openServer(DashboardServer server) {
+    context.push(
+      '/servers/${Uri.encodeComponent(server.server.identifier)}',
+      extra: server,
+    );
   }
 
   Future<bool> _refreshCloudflareAccess(ActiveAccount active) async {

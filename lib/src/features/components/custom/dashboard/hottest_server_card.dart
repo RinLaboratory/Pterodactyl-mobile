@@ -11,10 +11,12 @@ class HottestServerCard extends StatelessWidget {
     super.key,
     required this.server,
     this.highlighted = false,
+    this.onTap,
   });
 
   final DashboardServer server;
   final bool highlighted;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +25,7 @@ class HottestServerCard extends StatelessWidget {
     final stats = server.stats;
     final description = server.server.description.trim();
 
-    return Container(
+    final content = Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: colors.card,
@@ -121,6 +123,16 @@ class HottestServerCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+
+    if (onTap == null) return content;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: content,
       ),
     );
   }

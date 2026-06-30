@@ -11,6 +11,8 @@ dependencies:
   cookie_jar: ^4.0.9
   dio: ^5.9.2
   dio_cookie_manager: ^3.4.0
+  file_picker: ^11.0.2
+  fl_chart: ^1.2.0
   flutter:
     sdk: flutter
   flutter_inappwebview: ^6.1.5
@@ -22,6 +24,7 @@ dependencies:
   shadcn_ui: ^0.55.0
   uuid: ^4.5.3
   web_socket_channel: ^3.0.3
+  xterm: ^4.0.0
 
 dev_dependencies:
   build_runner: ^2.15.0

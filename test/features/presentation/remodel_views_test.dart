@@ -10,6 +10,7 @@ import 'package:pterodactyl_mobile/src/features/auth/presentation/login_screen.d
 import 'package:pterodactyl_mobile/src/features/auth/presentation/recaptcha_challenge_screen.dart';
 import 'package:pterodactyl_mobile/src/features/auth/services/auth_session_service.dart';
 import 'package:pterodactyl_mobile/src/features/components/custom/account_manager/screen.dart';
+import 'package:pterodactyl_mobile/src/features/components/navigation/server_view/tabs/server_file_manager.dart';
 import 'package:pterodactyl_mobile/src/features/credentials/credential_manager.dart';
 import 'package:pterodactyl_mobile/src/features/credentials/models/account_profile.dart';
 import 'package:pterodactyl_mobile/src/features/credentials/models/active_account.dart';
@@ -17,11 +18,14 @@ import 'package:pterodactyl_mobile/src/features/credentials/models/credential_va
 import 'package:pterodactyl_mobile/src/features/credentials/models/panel_profile.dart';
 import 'package:pterodactyl_mobile/src/features/dashboard/dashboard_service.dart';
 import 'package:pterodactyl_mobile/src/features/dashboard/presentation/dashboard_screen.dart';
+import 'package:pterodactyl_mobile/src/features/server_view/presentation/server_view_screen.dart';
+import 'package:pterodactyl_mobile/src/features/server_view/server_view_service.dart';
 import 'package:pterodactyl_mobile/src/pterodactyl/models/client_account.dart';
 import 'package:pterodactyl_mobile/src/pterodactyl/models/client_server.dart';
 import 'package:pterodactyl_mobile/src/pterodactyl/models/dashboard_server.dart';
 import 'package:pterodactyl_mobile/src/pterodactyl/models/resource_usage.dart';
 import 'package:pterodactyl_mobile/src/pterodactyl/models/server_allocation.dart';
+import 'package:pterodactyl_mobile/src/pterodactyl/models/server_file_object.dart';
 import 'package:pterodactyl_mobile/src/pterodactyl/models/server_limit.dart';
 import 'package:pterodactyl_mobile/src/pterodactyl/models/server_stats.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -132,40 +136,149 @@ void main() {
     expect(find.text('Sin notificaciones'), findsOneWidget);
   });
 
-  testWidgets(
-    'account manager back returns to authenticated account tab',
-    (tester) async {
-      final active = _activeAccount();
-      await tester.pumpWidget(
-        _routerApp(
-          initialLocation: '/dashboard',
-          vault: _vaultWithAccount(),
-          active: active,
-          dashboard: _FakeDashboardService(
-            DashboardSnapshot(
-              activeAccount: active,
-              servers: <DashboardServer>[_dashboardServer()],
-            ),
+  testWidgets('dashboard server cards navigate to server view', (tester) async {
+    final active = _activeAccount();
+    await tester.pumpWidget(
+      _routerApp(
+        initialLocation: '/dashboard',
+        vault: _vaultWithAccount(),
+        active: active,
+        includeServerRoute: true,
+        dashboard: _FakeDashboardService(
+          DashboardSnapshot(
+            activeAccount: active,
+            servers: <DashboardServer>[_dashboardServer()],
           ),
         ),
-      );
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Account'));
-      await tester.pumpAndSettle();
-      await tester.tap(_buttonFinder('Account manager'));
-      await tester.pumpAndSettle();
-      expect(find.text('Switch account'), findsOneWidget);
+    await tester.tap(find.text('Proxy 1').first);
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.arrow_back));
-      await tester.pumpAndSettle();
+    expect(find.byType(ServerViewScreen), findsOneWidget);
+    expect(find.text('Console'), findsWidgets);
+    expect(find.text('Proxy 1'), findsOneWidget);
 
-      expect(find.byType(LoginScreen), findsNothing);
-      expect(find.text('Switch account'), findsNothing);
-      expect(find.text('Jhon Doe'), findsOneWidget);
-      expect(find.text('jhon@example.com'), findsOneWidget);
-    },
-  );
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hello Jhon Doe'), findsOneWidget);
+  });
+
+  testWidgets('server view tabs switch inside the server shell', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        ServerViewScreen(
+          serverId: 'server-1',
+          initialServer: _dashboardServer(),
+          connectRealtime: false,
+          refreshOnInit: false,
+        ),
+        vault: _vaultWithAccount(),
+        active: _activeAccount(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Type a command...'), findsOneWidget);
+
+    await tester.tap(find.text('Stats'));
+    await tester.pumpAndSettle();
+    expect(find.text('Memory'), findsWidgets);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Databases'), findsOneWidget);
+    expect(find.text('Activity logs'), findsOneWidget);
+  });
+
+  testWidgets('server file manager exposes global and item menus', (
+    tester,
+  ) async {
+    final active = _activeAccount();
+    final service = _FakeServerViewService(<ServerFileObject>[
+      ServerFileObject.fromJson(<String, Object?>{
+        'name': 'logs',
+        'is_file': false,
+      }),
+      ServerFileObject.fromJson(<String, Object?>{
+        'name': 'backup.zip',
+        'is_file': true,
+        'size': 2048,
+      }),
+    ]);
+
+    await tester.pumpWidget(
+      _app(
+        ServerFileManagerTab(
+          serverIdentifier: 'server-1',
+          service: service,
+          runTask: <T>(action) => action(active),
+        ),
+        vault: _vaultWithAccount(),
+        active: active,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('home'), findsOneWidget);
+    expect(find.text('logs'), findsOneWidget);
+    expect(find.text('backup.zip'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('File actions'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nueva carpeta'), findsOneWidget);
+    expect(find.text('Nuevo archivo'), findsOneWidget);
+    expect(find.text('Subir archivo'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('File options').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Renombrar'), findsOneWidget);
+    expect(find.text('Mover'), findsOneWidget);
+    expect(find.text('Archivar'), findsOneWidget);
+    expect(find.text('Descomprimir'), findsOneWidget);
+    expect(find.text('Eliminar'), findsOneWidget);
+  });
+
+  testWidgets('account manager back returns to authenticated account tab', (
+    tester,
+  ) async {
+    final active = _activeAccount();
+    await tester.pumpWidget(
+      _routerApp(
+        initialLocation: '/dashboard',
+        vault: _vaultWithAccount(),
+        active: active,
+        dashboard: _FakeDashboardService(
+          DashboardSnapshot(
+            activeAccount: active,
+            servers: <DashboardServer>[_dashboardServer()],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(_buttonFinder('Account manager'));
+    await tester.pumpAndSettle();
+    expect(find.text('Switch account'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsNothing);
+    expect(find.text('Switch account'), findsNothing);
+    expect(find.text('Jhon Doe'), findsOneWidget);
+    expect(find.text('jhon@example.com'), findsOneWidget);
+  });
 
   testWidgets(
     'dashboard unauthenticated session redirects to prefilled login',
@@ -370,6 +483,7 @@ Widget _app(
   AuthSessionService? auth,
   ActiveAccount? active,
   DashboardService? dashboard,
+  ServerViewService? serverView,
 }) {
   return ProviderScope(
     overrides: [
@@ -383,6 +497,8 @@ Widget _app(
         activeAccountProvider.overrideWith((ref) async => active),
       if (dashboard != null)
         dashboardServiceProvider.overrideWithValue(dashboard),
+      if (serverView != null)
+        serverViewServiceProvider.overrideWithValue(serverView),
     ],
     child: ShadApp(
       theme: AppTheme.light(),
@@ -401,6 +517,7 @@ Widget _routerApp({
   ActiveAccount? active,
   DashboardService? dashboard,
   CloudflareAccessLauncher? cloudflareAccessLauncher,
+  bool includeServerRoute = false,
 }) {
   final router = GoRouter(
     initialLocation: initialLocation,
@@ -422,6 +539,19 @@ Widget _routerApp({
         builder: (context, state) =>
             LoginScreen(prefill: _loginPrefillFromState(state)),
       ),
+      if (includeServerRoute)
+        GoRoute(
+          path: '/servers/:serverId',
+          builder: (context, state) {
+            final extra = state.extra;
+            return ServerViewScreen(
+              serverId: state.pathParameters['serverId'] ?? '',
+              initialServer: extra is DashboardServer ? extra : null,
+              connectRealtime: false,
+              refreshOnInit: false,
+            );
+          },
+        ),
     ],
   );
 
@@ -674,9 +804,8 @@ class _FakeDashboardService implements DashboardService {
     final results = this.results;
     if (results != null) {
       final index = loadCount - 1;
-      final result = results[
-        index < results.length ? index : results.length - 1
-      ];
+      final result =
+          results[index < results.length ? index : results.length - 1];
       if (result is DashboardSnapshot) return result;
       throw result;
     }
@@ -685,4 +814,22 @@ class _FakeDashboardService implements DashboardService {
     if (error != null) throw error;
     return snapshot!;
   }
+}
+
+class _FakeServerViewService implements ServerViewService {
+  _FakeServerViewService(this.files);
+
+  final List<ServerFileObject> files;
+
+  @override
+  Future<List<ServerFileObject>> listFiles(
+    ActiveAccount activeAccount,
+    String serverIdentifier, {
+    required String directory,
+  }) async {
+    return files;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
